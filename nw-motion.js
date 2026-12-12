@@ -138,7 +138,7 @@
 
     const menuButton = query('.menu-toggle');
     const mobileNav = query('#mobile-nav');
-    const mobileLayout = window.matchMedia('(max-width: 760px)');
+    const mobileLayout = window.matchMedia(body.classList.contains('b2b') ? '(max-width: 960px)' : '(max-width: 760px)');
     let menuOpen = false;
     let savedOverflow = null;
     let inertElements = [];
@@ -463,7 +463,7 @@
         } else if (serviceLabels[name]) {
           eventName = 'service_click'; label = serviceLabels[name];
         } else if (Object.prototype.hasOwnProperty.call(navLabels, name)) {
-          eventName = 'nav_click'; label = parsed.hash === '#services' ? 'services' : navLabels[name];
+          eventName = 'nav_click'; label = parsed.hash === '#business' ? 'business' : parsed.hash === '#services' ? 'services' : navLabels[name];
         }
       }
       if (!eventName) return;

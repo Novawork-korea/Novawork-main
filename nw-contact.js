@@ -76,15 +76,61 @@
   const isPreviewRequest = params.get('intent') === 'preview';
   const serviceParam = params.get('service');
   const caseParam = params.get('case');
-  const selectedContext = Object.prototype.hasOwnProperty.call(serviceAliases, serviceParam)
-    ? serviceAliases[serviceParam]
-    : Object.prototype.hasOwnProperty.call(caseContexts, caseParam) ? caseContexts[caseParam] : '';
-  // Keep old incoming links meaningful without restoring the product catalogue.
-  // Do not overwrite a value restored by the browser or already entered by a visitor.
+  // The selector and counter are unnamed. Keep the published POST fields and
+  // encode only approved topic labels in the existing optional context.
+  const topics = new Map([
+    ['system', '기업 시스템'], ['platform', 'B2B 플랫폼'], ['program', '맞춤형 프로그램'],
+    ['automation', 'AI·업무 자동화'], ['website', '웹사이트'], ['training', '기업 교육'],
+  ]);
+  const topic = form.querySelector('#contact-topic');
+  const topicParam = params.get('topic');
+  const serviceDefault = Object.prototype.hasOwnProperty.call(serviceAliases, serviceParam)
+    ? serviceAliases[serviceParam] : '';
+  const caseDefault = Object.prototype.hasOwnProperty.call(caseContexts, caseParam)
+    ? caseContexts[caseParam] : '';
+  const selectedContext = serviceDefault || caseDefault || topics.get(topicParam) || '';
+  let suggested = '';
   if (selectedContext && !fields.service.value.trim()) {
-    fields.service.value = selectedContext;
+    suggested = fields.service.value = selectedContext;
+    if (topic && !serviceDefault) topic.value = caseDefault ? caseParam : topicParam;
   }
+  function suggestion() {
+    if (!topic) return '';
+    return topics.get(topic.value) || (Object.prototype.hasOwnProperty.call(caseContexts, topic.value)
+      ? caseContexts[topic.value] : '');
+  }
+  function previewRequested() {
+    return isPreviewRequest || Boolean(topic && topic.value === 'preview');
+  }
+  function contextValue() {
+    const text = fields.service.value.trim();
+    const subject = suggestion();
+    const context = subject && text && text !== subject ? subject + ' · ' + text : text || subject;
+    return [previewRequested() ? '무료 시안 요청' : '', context].filter(Boolean).join(' · ') || '상담 후 결정';
+  }
+  const count = form.querySelector('#contact-count');
+  const previewHint = form.querySelector('#preview-hint');
+  function refreshHints() {
+    if (count) count.textContent = fields.message.value.trim().length + ' / 최소 20자';
+    if (previewHint) previewHint.hidden = !previewRequested();
+  }
+  if (topic) {
+    topic.addEventListener('change', () => {
+      // Only replace our own suggestion; never discard the visitor's words.
+      const next = suggestion();
+      if (!fields.service.value.trim() || (suggested && fields.service.value === suggested)) {
+        fields.service.value = next;
+      }
+      suggested = next;
+      refreshHints();
+    });
+    fields.service.addEventListener('input', () => { suggested = ''; });
+  }
+  if (count) fields.message.addEventListener('input', refreshHints);
+  refreshHints();
   if (isPreviewRequest) {
+    const previewOption = form.querySelector('#topic-preview');
+    if (previewOption) previewOption.remove();
     const heading = document.querySelector('#contact-heading');
     const intro = document.querySelector('#contact-intro');
     const intent = document.querySelector('#contact-intent');
@@ -96,7 +142,7 @@
 
   function valuesFingerprint() {
     return JSON.stringify([
-      fields.name.value.trim(), fields.reply.value.trim(), fields.service.value,
+      fields.name.value.trim(), fields.reply.value.trim(), contextValue(),
       fields.message.value.trim(), fields.privacy.checked,
     ]);
   }
@@ -111,7 +157,7 @@
     button.disabled = Boolean(activeRequest) || unchanged;
     const sentLabel = lastResult && lastResult.kind === 'success'
       ? '접수 완료 ✓' : '접수 확인 대기';
-    button.textContent = activeRequest ? '문의 전송 중…' : unchanged ? sentLabel : '문의 접수하기 ↗';
+    button.textContent = activeRequest ? '문의 전송 중…' : unchanged ? sentLabel : '문의 접수하기';
     form.setAttribute('aria-busy', activeRequest ? 'true' : 'false');
   }
 
@@ -185,8 +231,7 @@
     // The existing backend receives its established "other" category, with the
     // optional situation and preview intent in the existing free-text field.
     hidden('service', '기타');
-    const context = fields.service.value.trim();
-    hidden('service_other', [isPreviewRequest ? '무료 시안 요청' : '', context].filter(Boolean).join(' · ') || '상담 후 결정');
+    hidden('service_other', contextValue());
     hidden('page_url', location.origin + location.pathname);
     hidden('page_title', document.title);
     hidden('page_origin', location.origin);
@@ -271,6 +316,7 @@
   });
   form.addEventListener('change', syncEditedResult);
   window.addEventListener('pageshow', () => {
+    refreshHints();
     // A restored page must not silently unlock the same request for duplicate sending.
     syncButton();
   });

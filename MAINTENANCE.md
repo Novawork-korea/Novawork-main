@@ -1,5 +1,28 @@
 # NOVAWORK website
 
+## Business website (2026-12-12; supersedes the visual layout notes below)
+
+- The five main routes (index, portfolio, services, about, contact) use
+  `nw-business.css`. Detail pages, FAQ, privacy and 404 keep their existing
+  layout. They share `nw-motion.js` for menu focus, scroll and navigation.
+  The compact menu starts at 960px on the five routes and 760px elsewhere.
+- Only the home mark assembles. Keep its original 17 paths in order.
+  `nw-logo-intro.js` finishes on pagehide; history restoration must not replay it.
+  `nw-home.js` reads native scroll for the three order states. Only the order
+  section can pin, at widths >=961px and heights >=760px. Never gate scrolling.
+- The four portfolio entries retain their anchors, delivery/demo labels and
+  case-specific contact links. `nw-cinematic.js` switches the cases and the
+  two About roles. `nw-page-motion.js` enhances the seven process disclosures.
+  All cases, roles and process explanations remain in static markup.
+- The six business topics link to contact.html?topic=... . Only allowed topics
+  are mapped to the existing optional service_other field. Preserve manual
+  input and legacy service, case and intent links. Keep GTM off contact and
+  the portal redirect. Do not change the GAS endpoint or response validation.
+- Before merge run npm test, npm run test:browser and npm run test:subpages
+  (Chromium and WebKit). Test pages use local mocks, never a live enquiry.
+  Regenerate hashes with npm run security:write when inline metadata changes.
+  Verify the Pages deployment separately; the portal Worker is independent.
+
 Static HTML, CSS and JavaScript. GitHub Pages deploys main / root to novawork.kr.
 Node/Playwright dependencies are development-only security checks; the deployed
 site still has no install/build step or runtime package dependency.
