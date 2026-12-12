@@ -1,6 +1,6 @@
 # NOVAWORK website
 
-## Digital workplace site (2026-12-12; supersedes presentation notes below)
+## Digital workplace site (2026-12-13; supersedes presentation notes below)
 
 - No public portfolio. All old portfolio deep links resolve to the business section
   via a static noindex redirect. Do not add case studies, delivery badges, sample
@@ -12,10 +12,13 @@
 - Home uses native scroll, smooth fragment navigation and a single observer for
   one-shot entrances. No wheel/touch overrides or per-frame projection of the hero.
   Keep the demo (my day, team, documents) usable without JS. nw-home.js only
-  switches views and simulates a reversible review request in memory. No live
+  switches views and simulates review, return, revision and approval in memory.
+  One report supplies all views. Re-requesting an existing revision must not
+  increment the version, and only approval can increment the completed count. No live
   data, pinned scenes or scrolling overrides. About uses nw-cinematic.js to draw
   routes according to the network's current location. Services keeps seven native
-  disclosures with nw-page-motion.js. Keep motion independent of OS preferences.
+  disclosures with nw-page-motion.js. nw-process.css styles the sample outputs;
+  nw-about.css styles the role comparison. Keep motion independent of OS preferences.
 - Contact accepts only the allowed topic and service keys; the situation field
   belongs to the visitor. Combine topic and optional input in service_other at
   submission. Keep existing preview intent handling, form field names, validation,
