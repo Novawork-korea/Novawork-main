@@ -191,7 +191,13 @@ async function main() {
     page.setDefaultTimeout(6000);
     for (const name of pages.filter(name => name !== 'portal.html')) {
       await page.setViewportSize({ width: 1440, height: 900 });
-      await page.goto(origin + '/' + name, { waitUntil: 'load' });
+      if (name === 'portfolio.html') {
+        await page.goto(origin + '/portfolio.html?redirect=https%3A%2F%2Fevil.invalid%2F#order-demo', {waitUntil:'commit'});
+        await page.waitForURL(origin + '/index.html#business');
+        assert.equal(page.url(), origin + '/index.html#business', 'Retired route never forwards query/fragment');
+      } else {
+        await page.goto(origin + '/' + name, { waitUntil: 'load' });
+      }
       await page.waitForFunction(() => document.body.dataset.nwMotionReady === 'true');
       assert.equal(await page.locator('h1').count(), 1, name + ': exactly one h1');
       assert.equal(await page.locator('meta[http-equiv="Content-Security-Policy"]').count(), 1, name + ': one active CSP');
@@ -218,22 +224,23 @@ async function main() {
     await cleanContext(ctx);
   });
 
-  await test('homepage native scroll sequence, automatic 17-piece logo and FAQ disclosure', async () => {
+  await test('homepage platform interaction, automatic 17-piece logo and FAQ disclosure', async () => {
     const ctx = await context();
     const page = await ctx.newPage();
     await page.goto(origin + '/index.html');
-    await page.waitForFunction(() => document.querySelector('[data-nw-sequence]').dataset.sequenceReady === 'true');
     assert.equal(await page.locator('.nw-intro-piece').count(), 17);
     await page.waitForFunction(() => document.querySelector('[data-nw-logo-intro]').classList.contains('is-assembled'));
-    const initial = Number(await page.locator('[data-nw-sequence]').getAttribute('data-progress'));
-    await page.evaluate(() => {
-      const sequence = document.querySelector('[data-nw-sequence]');
-      window.scrollTo(0, sequence.offsetTop + sequence.offsetHeight - innerHeight);
-    });
-    await page.waitForFunction(start => Number(document.querySelector('[data-nw-sequence]').dataset.progress) > Math.max(start, .9), initial);
+    const platform = page.locator('#platform');
+    for (const view of ['roles','sync','approval']) {
+      await platform.locator('button[data-view="' + view + '"]').click();
+      assert.ok(await platform.locator('[data-screen="' + view + '"]').isVisible());
+    }
+    assert.equal(ctx.submissions.length, 0, 'Illustration must not post form data');
+    assert.equal(page.url(), origin + '/index.html', 'Illustration must not redirect visitors');
     await page.evaluate(() => window.scrollTo(0, 0));
-    await page.waitForFunction(() => Number(document.querySelector('[data-nw-sequence]').dataset.progress) < .1);
-    await cleanPage(page, 'home sequence');
+    await page.waitForFunction(() => window.scrollY < 1);
+    assert.ok(await page.locator('[data-nw-logo-intro].is-assembled').isVisible(), 'Scrolling must not replay the logo');
+    await cleanPage(page, 'home platform');
     await page.goto(origin + '/faq.html');
     const disclosure = page.locator('details').first();
     await disclosure.locator('summary').click();
