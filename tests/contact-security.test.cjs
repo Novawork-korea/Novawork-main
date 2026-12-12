@@ -49,11 +49,13 @@ function setup({ search = '', service = '' } = {}) {
   const hidden = Object.fromEntries(['email', 'phone', 'service', 'service_other',
     'page_url', 'page_title', 'page_origin', 'submitted_at', 'submitted_at_client']
     .map(name => [name, new Element(name)]));
+  const topic = new Element('contact-topic');
   const honeypot = new Element('contact-website');
   const button = new Element();
   button.disabled = true;
   const status = new Element();
   const selectors = {
+    '#contact-topic': topic,
     'button[type="submit"]': button,
     '[data-contact-status]': status,
     '[name="website"]': honeypot,
@@ -100,7 +102,7 @@ function setup({ search = '', service = '' } = {}) {
   };
   vm.runInNewContext(source, context, { filename: 'nw-contact.js' });
   return {
-    window, form, fields, hidden, honeypot, button, status, frames, timers, storageRemovals,
+    window, form, fields, hidden, topic, honeypot, button, status, frames, timers, storageRemovals,
     get submissions() { return submissions; },
     set submitFailure(value) { submitFailure = value; },
     submit() { form.dispatch('submit'); },
@@ -299,4 +301,48 @@ test('case links preserve restored input and coexist with service and preview li
   const page = setup({ search: '?intent=preview&case=order-demo' });
   page.submit();
   assert.match(page.hidden.service_other.value, /^무료 시안 요청 · 도면·발주 시안처럼/);
+});
+
+test('business topic selection respects allowlists, legacy context, and restored text', () => {
+  const business = {
+    system: '기업 시스템', platform: 'B2B 플랫폼', program: '맞춤형 프로그램',
+    automation: 'AI·업무 자동화', website: '웹사이트', training: '기업 교육',
+  };
+  for (const [key, value] of Object.entries(business)) {
+    const page = setup({ search: '?topic=' + key });
+    assert.equal(page.topic.value, key);
+    assert.equal(page.fields.service.value, value);
+    page.submit();
+    assert.equal(page.hidden.service.value, '기타');
+    assert.equal(page.hidden.service_other.value, value);
+  }
+  for (const key of ['__proto__','valueOf','constructor','preview','arbitrary']) {
+    assert.equal(setup({ search: '?topic=' + key }).fields.service.value, '');
+  }
+  assert.equal(setup({ search: '?topic=program', service: 'Visitor context' }).fields.service.value, 'Visitor context');
+  assert.equal(setup({ search: '?topic=program&case=customer-portal' }).topic.value, 'customer-portal');
+  assert.equal(setup({ search: '?topic=program&case=customer-portal&service=ai' }).topic.value, '');
+});
+
+test('switching topics preserves edits and does not clear duplicate submission protection', () => {
+  const page = setup({ search: '?topic=program' });
+  page.topic.value = 'training';
+  page.topic.dispatch('change');
+  assert.equal(page.fields.service.value, '기업 교육');
+  page.fields.service.value = 'Edited context';
+  page.fields.service.dispatch('input');
+  page.topic.value = 'website';
+  page.topic.dispatch('change');
+  assert.equal(page.fields.service.value, 'Edited context');
+  page.submit();
+  assert.equal(page.hidden.service_other.value, '웹사이트 · Edited context');
+  page.reply();
+  page.submit();
+  assert.equal(page.submissions, 1);
+  page.topic.value = 'preview';
+  page.topic.dispatch('change');
+  page.form.dispatch('change');
+  page.submit();
+  assert.equal(page.hidden.service_other.value, '무료 시안 요청 · Edited context');
+  assert.equal(page.submissions, 2);
 });

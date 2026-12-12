@@ -94,11 +94,7 @@
     // Initial page display begins immediately after the document is ready.
     play();
     window.addEventListener('pagehide', finish);
-    window.addEventListener('pageshow', (event) => {
-      // Initial pageshow must not start the sequence twice. A browser-history
-      // restoration is a fresh visit and receives one new assembly sequence.
-      if (event.persisted) play();
-    });
+
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
