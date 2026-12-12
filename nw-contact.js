@@ -56,14 +56,14 @@
   // The selector and counter are unnamed. Keep the published POST fields and
   // encode only approved topic labels in the existing optional context.
   const topics = new Map([
-    ['system', '기업 시스템'], ['platform', 'B2B 플랫폼'], ['program', '맞춤형 프로그램'],
-    ['automation', 'AI·업무 자동화'], ['website', '웹사이트'], ['training', '기업 교육'],
+    ['system', '통합 업무 포털'], ['platform', '프로젝트·협업 관리'], ['program', '맞춤형 업무 프로그램'],
+    ['automation', '업무 자동화'], ['website', '사내 시스템 연동'], ['training', '임직원 교육'],
   ]);
   const topic = form.querySelector('#contact-topic');
   // Legacy service links select a topic without writing on the visitor's behalf.
   const serviceTopics = new Map([
     ['homepage', 'website'], ['homepage-landing', 'website'],
-    ['care', 'website'], ['homepage-fix', 'website'],
+    ['care', 'system'], ['homepage-fix', 'system'],
     ['analytics', 'website'], ['ga4-gtm', 'website'],
     ['system', 'system'], ['react-firebase-admin', 'system'],
     ['automation', 'automation'], ['web-crawling', 'automation'],
@@ -95,10 +95,10 @@
     const heading = document.querySelector('#contact-heading');
     const intro = document.querySelector('#contact-intro');
     const intent = document.querySelector('#contact-intent');
-    if (heading) heading.textContent = '시안 상담.';
-    if (intro) intro.textContent = '검토할 업무와 필요한 기능을 알려주세요. 시안에 담을 화면과 범위를 함께 정리합니다.';
+    if (heading) heading.textContent = '업무 화면 시안 상담.';
+    if (intro) intro.textContent = '기업·기관에서 검토 중인 업무와 사용 부서를 알려주세요. 담당자와 관리자가 각각 확인할 내용을 바탕으로 화면 구성을 제안합니다.';
     if (intent) intent.hidden = false;
-    document.title = '무료 시안 상담 | NOVAWORK';
+    document.title = '기업 업무 플랫폼 시안 상담 | NOVAWORK';
   }
 
   function valuesFingerprint() {
@@ -143,8 +143,8 @@
 
   function validate() {
     const errors = [
-      [fields.name, fields.name.value.trim() ? '' : '이름을 입력해 주세요.'],
-      [fields.reply, replyType(fields.reply.value.trim()) ? '' : '이메일 또는 전화번호를 확인해 주세요.'],
+      [fields.name, fields.name.value.trim() ? '' : '담당자명을 입력해 주세요.'],
+      [fields.reply, replyType(fields.reply.value.trim()) ? '' : '업무용 이메일 또는 전화번호를 확인해 주세요.'],
       [fields.message, fields.message.value.trim().length >= 20 ? '' : '문의 내용을 20자 이상 작성해 주세요.'],
       [fields.privacy, fields.privacy.checked ? '' : '개인정보 수집·이용에 동의해 주세요.'],
     ];

@@ -46,8 +46,9 @@ async function isolatedContext(options={}) {
           // Check final readable text, not a panel midway through its entrance.
           await page.evaluate(async()=>{
             await document.fonts.ready;
-            const visible=document.querySelectorAll('#paper .panel');
-            await Promise.allSettled([...visible].flatMap(el=>el.getAnimations({subtree:true})).map(a=>a.finished));
+            const visible=document.querySelectorAll('#paper .panel,main [data-reveal].revealed');
+            await Promise.allSettled([...visible].flatMap(el=>el.getAnimations({subtree:true}))
+              .filter(a=>Number.isFinite(a.effect.getComputedTiming().endTime)).map(a=>a.finished));
           });
           const layout=await page.evaluate(()=>{
             const d=document,w=window;
@@ -95,6 +96,7 @@ async function isolatedContext(options={}) {
           assert.deepEqual(layout.textClipped,[],engine+' clipped text '+name+' '+width);
           // Quick down/up navigation must leave normal document scrolling usable.
           await page.evaluate(()=>scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));
+          await page.waitForFunction(()=>document.querySelector('#site-footer').getBoundingClientRect().top<innerHeight);
           assert(await page.locator('#site-footer').isVisible());
           await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));
           const compact=await page.locator('.menu-toggle').isVisible();
@@ -164,6 +166,15 @@ async function isolatedContext(options={}) {
         await page.goBack();
         assert.equal(page.url(),origin+'/index.html#business');
         assert(await row.locator('summary').isVisible());
+        await row.locator('summary').evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+        await page.waitForFunction(key=>{
+          const summary=document.querySelector('#business a[href="contact.html?topic='+key+'"]').closest('details').querySelector('summary');
+          for(let node=summary;node;node=node.parentElement){
+            const style=getComputedStyle(node);
+            if(style.visibility!=='visible'||Number(style.opacity)<.99)return false;
+          }
+          return true;
+        },key,{timeout:5000});
         checks++;console.log('PASS',engine,'business consultation',key);
       }
       for(const [query,key] of [
@@ -190,7 +201,12 @@ async function isolatedContext(options={}) {
       const fallback=await isolatedContext({javaScriptEnabled:false,viewport:{width:390,height:844}});
       const staticPage=await fallback.newPage();
       await staticPage.goto(origin+'/index.html');
-      assert.equal(await staticPage.locator('#platform [data-screen]:visible').count(),3);
+      assert.deepEqual(await staticPage.locator('#platform [data-screen]:visible').evaluateAll(nodes=>nodes.map(n=>n.dataset.screen)),
+        ['today','team','files']);
+      assert.equal(await staticPage.locator('#platform button[data-view]:visible').count(),0);
+      assert.deepEqual(await staticPage.locator('main [data-reveal]').evaluateAll(nodes=>nodes.filter(el=>
+        Number(getComputedStyle(el).opacity)===0||getComputedStyle(el).visibility==='hidden'
+      ).map(el=>el.className)),[],'without scripts, scroll reveals must not hide content');
       assert.equal(await staticPage.locator('#business details summary:visible').count(),6);
       assert(await staticPage.locator('main a[href="contact.html"]').first().isVisible());
       await staticPage.goto(origin+'/about.html');

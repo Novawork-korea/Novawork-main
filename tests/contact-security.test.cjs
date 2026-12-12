@@ -69,7 +69,7 @@ function setup({ search = '', service = '' } = {}) {
   form.querySelector = selector => selectors[selector] || null;
   const frames = [];
   const document = {
-    title: '프로젝트 상담 | NOVAWORK',
+    title: '기업 통합 업무 플랫폼 구축 상담 | NOVAWORK',
     querySelector: selector => selector === '[data-contact-form]' ? form : null,
     createElement: tag => {
       assert.equal(tag, 'iframe');
@@ -130,8 +130,8 @@ test('legacy service links select the matching topic without inventing visitor i
     assert.equal(page.fields.service.value, '');
   }
   for (const [alias, key] of Object.entries({
-    homepage: 'website', care: 'website', analytics: 'website', 'homepage-landing': 'website',
-    'ga4-gtm': 'website', 'homepage-fix': 'website', system: 'system', 'react-firebase-admin': 'system',
+    homepage: 'website', care: 'system', analytics: 'website', 'homepage-landing': 'website',
+    'ga4-gtm': 'website', 'homepage-fix': 'system', system: 'system', 'react-firebase-admin': 'system',
     'web-crawling': 'automation', automation: 'automation', ai: 'automation', 'gpt-ai-chatbot': 'automation'
   })) {
     const page = setup({ search: '?service=' + alias });
@@ -307,8 +307,8 @@ test('retired links do not override restored input, preview or a valid topic', (
 
 test('business topic selection respects allowlists, legacy context, and restored text', () => {
   const business = {
-    system: '기업 시스템', platform: 'B2B 플랫폼', program: '맞춤형 프로그램',
-    automation: 'AI·업무 자동화', website: '웹사이트', training: '기업 교육',
+    system: '통합 업무 포털', platform: '프로젝트·협업 관리', program: '맞춤형 업무 프로그램',
+    automation: '업무 자동화', website: '사내 시스템 연동', training: '임직원 교육',
   };
   for (const [key, value] of Object.entries(business)) {
     const page = setup({ search: '?topic=' + key });
@@ -339,7 +339,7 @@ test('switching topics preserves edits and does not clear duplicate submission p
   page.topic.dispatch('change');
   assert.equal(page.fields.service.value, 'Edited context');
   page.submit();
-  assert.equal(page.hidden.service_other.value, '웹사이트 · Edited context');
+  assert.equal(page.hidden.service_other.value, '사내 시스템 연동 · Edited context');
   page.reply();
   page.submit();
   assert.equal(page.submissions, 1);

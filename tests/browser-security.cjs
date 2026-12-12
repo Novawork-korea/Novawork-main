@@ -203,9 +203,9 @@ async function main() {
       assert.equal(await page.locator('meta[http-equiv="Content-Security-Policy"]').count(), 1, name + ': one active CSP');
       if (name !== 'contact.html') await page.waitForFunction(() => window.__mockAnalyticsLoaded === true);
       else assert.equal(await page.evaluate(() => window.__mockAnalyticsLoaded), undefined, 'Contact must not load analytics');
-      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await page.evaluate(() => window.scrollTo({top: document.documentElement.scrollHeight, behavior: 'instant'}));
       await page.setViewportSize({ width: 390, height: 844 });
-      await page.evaluate(() => window.scrollTo(0, 180));
+      await page.evaluate(() => window.scrollTo({top: 180, behavior: 'instant'}));
       await page.locator('.menu-toggle').scrollIntoViewIfNeeded();
       const previousScroll = await page.evaluate(() => window.scrollY);
       await page.locator('.menu-toggle').click();
@@ -231,13 +231,30 @@ async function main() {
     assert.equal(await page.locator('.nw-intro-piece').count(), 17);
     await page.waitForFunction(() => document.querySelector('[data-nw-logo-intro]').classList.contains('is-assembled'));
     const platform = page.locator('#platform');
-    for (const view of ['roles','sync','approval']) {
+    const review = platform.locator('[data-screen="today"] [data-review]');
+    const states = platform.locator('[data-review-state]');
+    const stateCount = await states.count();
+    assert.ok(stateCount > 0, 'The report must show its review state');
+    const checkReview = async (status, action) => {
+      assert.deepEqual((await states.allTextContents()).map(text => text.trim()), Array(stateCount).fill(status));
+      assert.equal((await review.textContent()).trim(), action);
+    };
+    const remoteBefore = ctx.remoteRequests.length;
+    await checkReview('작성 중', '검토 요청');
+    await review.click();
+    await checkReview('검토 중', '요청 취소');
+    for (const view of ['team','files','today']) {
       await platform.locator('button[data-view="' + view + '"]').click();
       assert.ok(await platform.locator('[data-screen="' + view + '"]').isVisible());
+      await checkReview('검토 중', '요청 취소');
     }
+    await review.click();
+    await checkReview('작성 중', '검토 요청');
+    // Optional analytics fixtures can send their own mocked telemetry.
+    if (!analyticsFixtures) assert.equal(ctx.remoteRequests.length, remoteBefore, 'Review changes must stay local');
     assert.equal(ctx.submissions.length, 0, 'Illustration must not post form data');
     assert.equal(page.url(), origin + '/index.html', 'Illustration must not redirect visitors');
-    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.evaluate(() => window.scrollTo({top: 0, behavior: 'instant'}));
     await page.waitForFunction(() => window.scrollY < 1);
     assert.ok(await page.locator('[data-nw-logo-intro].is-assembled').isVisible(), 'Scrolling must not replay the logo');
     await cleanPage(page, 'home platform');
