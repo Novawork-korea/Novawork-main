@@ -1,6 +1,6 @@
 # NOVAWORK website
 
-## Enterprise platform site (2026-12-12; supersedes presentation notes below)
+## Digital workplace site (2026-12-12; supersedes presentation notes below)
 
 - No public portfolio. All old portfolio deep links resolve to the business section
   via a static noindex redirect. Do not add case studies, delivery badges, sample
@@ -9,8 +9,10 @@
 - nw-business.css and nw-motion.js provide the shared shell (compact up to 960px);
   supporting pages include nw-detail.css. Only the original 17 home paths animate,
   once on entry. About keeps the same paths as a static mark. Preserve order.
-- Home uses ordinary page scroll. nw-home.js adjusts the perspective of a single
-  illustrative workspace; its three views switch only on user selection. No live
+- Home uses native scroll, smooth fragment navigation and a single observer for
+  one-shot entrances. No wheel/touch overrides or per-frame projection of the hero.
+  Keep the demo (my day, team, documents) usable without JS. nw-home.js only
+  switches views and simulates a reversible review request in memory. No live
   data, pinned scenes or scrolling overrides. About uses nw-cinematic.js to draw
   routes according to the network's current location. Services keeps seven native
   disclosures with nw-page-motion.js. Keep motion independent of OS preferences.
@@ -21,6 +23,17 @@
 - Regenerate inline hashes with npm run security:write. Run npm test, npm run
   test:browser and npm run test:subpages before merge. Verify Pages deployment
   separately. Production portal Worker deployment is independent.
+
+### Workflow references (design notes, not integrations or client references)
+
+- [Flow](https://support.flow.team/ko/flow/16544409258137) and [Asana](https://asana.com/ko/features/project-management/home):
+  place personal priorities, deadlines and the day’s meetings first.
+- [SharePoint](https://learn.microsoft.com/ko-kr/sharepoint/intranet-team-overview):
+  distinguish team information from company news; keep document history with the work.
+- [Dooray!](https://dooray.com/main/service/mail/): turn an incoming request into
+  assigned work. Show who takes over when a report is sent for review.
+- [Bizwell](https://www.bizwell.net/clients/news/DEV1HP80cbb58218a905635bf0aeeccd7923d7):
+  clarify which internal systems are linked and which source owns the data.
 
 ## Historical release notes
 

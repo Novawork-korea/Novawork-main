@@ -1,13 +1,11 @@
-// Scroll reveals a whole workspace. Only the visitor switches views.
+// Local illustration only. A review is never sent or stored.
 (() => {
   'use strict';
-  const hero = document.querySelector('#home');
   const stage = document.querySelector('#platform');
   if (!stage) return;
-  const surface = stage.querySelector('.console');
   const controls = stage.querySelector('.pf-tools');
   const views = [...controls.querySelectorAll('[data-view]')];
-  const screens = [...surface.querySelectorAll('[data-screen]')];
+  const screens = [...stage.querySelectorAll('[data-screen]')];
   function select(view) {
     views.forEach(button => button.setAttribute('aria-pressed', String(button === view)));
     screens.forEach(pane => { pane.hidden = pane.dataset.screen !== view.dataset.view; });
@@ -16,33 +14,24 @@
   select(views[0]);
   controls.hidden = false;
 
-  let frame = 0;
-  function render() {
-    frame = 0;
-    const bounds = hero.getBoundingClientRect();
-    const drift = Math.min(1, Math.max(0, -bounds.top / bounds.height)).toFixed(4);
-    if (hero.style.getPropertyValue('--drift') !== drift) hero.style.setProperty('--drift',drift);
-    // Layout offsets don't include the transform on the workspace. Measuring
-    // its projected rectangle fed the previous frame back into the next one.
-    const wrapper = surface.parentElement;
-    const top = wrapper.getBoundingClientRect().top + surface.offsetTop - wrapper.offsetTop;
-    const visible = innerHeight - top;
-    const travel = Math.min(surface.offsetHeight * .62, innerHeight * .65);
-    const progress = Math.max(0, Math.min(1, visible / Math.max(1, travel)));
-    if (progress >= .65) stage.classList.add('in-view');
-    const key = progress.toFixed(4);
-    if (key === stage.dataset.progress) return;
-    stage.dataset.progress = key;
-    surface.style.setProperty('--pf-angle', (1 - progress) * 14 + 'deg');
-    surface.style.setProperty('--pf-scale', (.88 + .12 * progress).toFixed(5));
-  }
-  function update() {
-    if (!frame) frame = requestAnimationFrame(render);
-  }
-  window.addEventListener('scroll', update, { passive: true });
-  window.addEventListener('resize', update);
-  window.addEventListener('pageshow', update);
-  if ('ResizeObserver' in window) new ResizeObserver(update).observe(stage);
-  render();
-  stage.dataset.sequenceReady = 'true';
+  const review = stage.querySelector('[data-review]');
+  const status = stage.querySelector('[role="status"]');
+  const next = stage.querySelector('[data-next]');
+  const initial = next.textContent;
+  let requested = false;
+  review.addEventListener('click', () => {
+    requested = !requested;
+    review.textContent = requested ? '요청 취소' : '검토 요청';
+    stage.querySelectorAll('[data-review-state]').forEach(node => {
+      node.textContent = requested ? '검토 중' : '작성 중';
+    });
+    stage.querySelector('[data-owner]').textContent = requested ? '검토자 · 팀장' : '담당자 · 나';
+    stage.querySelector('[data-record]').hidden = !requested;
+    next.textContent = requested ? '팀장이 보고서 버전 2를 검토하고 의견을 남깁니다.' : initial;
+    status.textContent = requested
+      ? '팀 현황에 검토자가 표시되고 자료 공유에 요청 기록이 추가됐습니다.'
+      : '검토 요청을 취소했습니다. 보고서는 다시 작성 중입니다.';
+    stage.classList.toggle('reviewing', requested);
+  });
+  review.hidden = status.hidden = false;
 })();

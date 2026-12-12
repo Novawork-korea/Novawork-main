@@ -13,128 +13,24 @@
     const all = (selector) => Array.from(document.querySelectorAll(selector));
     const clamp = (number, minimum, maximum) => Math.min(maximum, Math.max(minimum, number));
     const header = query('.site-header');
-    const progress = query('.scroll-progress');
-    const parallaxItems = all('[data-parallax]');
-    const visualCards = all('.visual-card');
-    const revealItems = all('[data-reveal]');
-    let scrollFrame = 0;
-    let tiltFrame = 0;
-    let pendingTilt = null;
-    let observer = null;
-    const pendingReveals = new Set();
 
-    function showAllContent() {
-      if (observer) observer.disconnect();
-      observer = null;
-      pendingReveals.clear();
-      revealItems.forEach((element) => {
-        element.classList.remove('reveal-ready');
-        element.classList.add('revealed');
-      });
-    }
-
-    function revealContent(element) {
-      element.classList.add('revealed');
-      pendingReveals.delete(element);
-      if (observer) observer.unobserve(element);
-    }
-
-    function revealVisibleContent() {
-      // Observer delivery can stall. Check only pending content on the same
-      // scroll/resize frame, without completing sections that remain offscreen.
-      const viewportHeight = Math.max(0, window.innerHeight - 24);
-      if (!viewportHeight) return;
-      pendingReveals.forEach((element) => {
-        const rect = element.getBoundingClientRect();
-        const visibleHeight = Math.min(rect.bottom, viewportHeight) - Math.max(rect.top, 0);
-        if (rect.height > 0 && visibleHeight >= Math.min(rect.height * 0.08, viewportHeight)) {
-          revealContent(element);
+    // Static content stays readable before observation and without JS. Trigger
+    // each CSS entrance once; never poll layout or run a scroll loop for it.
+    if (typeof IntersectionObserver === 'function') {
+      const entrances = new IntersectionObserver((entries, observer) => {
+        for (const { target, isIntersecting, boundingClientRect, rootBounds } of entries) {
+          if (!isIntersecting) continue;
+          observer.unobserve(target);
+          // A jump, restored page or short viewport can land deep in a section.
+          // Avoid dimming text that is already in the reader's line of sight.
+          if (rootBounds && boundingClientRect.top < rootBounds.height * .57) {
+            target.classList.add('in-place');
+          }
+          target.classList.add('revealed');
         }
-      });
+      }, { rootMargin: '0px 0px 38px 0px' });
+      all('[data-reveal]').forEach(element => entrances.observe(element));
     }
-
-    function resetTilt() {
-      if (tiltFrame) window.cancelAnimationFrame(tiltFrame);
-      tiltFrame = 0;
-      pendingTilt = null;
-      visualCards.forEach((element) => {
-        element.style.setProperty('--tilt-x', '0deg');
-        element.style.setProperty('--tilt-y', '0deg');
-      });
-    }
-
-    function updateScroll() {
-      scrollFrame = 0;
-      const top = Math.max(0, window.scrollY || 0);
-      if (header) header.classList.toggle('is-scrolled', top > 16);
-      if (progress) {
-        const range = document.documentElement.scrollHeight - window.innerHeight;
-        progress.style.transform = 'scaleX(' + (range > 0 ? clamp(top / range, 0, 1) : 0) + ')';
-      }
-      parallaxItems.forEach((element) => {
-        let offset = 0;
-        const rect = element.getBoundingClientRect();
-        if (rect.bottom > 0 && rect.top < window.innerHeight) {
-          offset = clamp((window.innerHeight / 2 - rect.top - rect.height / 2) * 0.065, -22, 22);
-        }
-        element.style.setProperty('--parallax-y', offset.toFixed(2) + 'px');
-      });
-      revealVisibleContent();
-    }
-
-    function scheduleScroll() {
-      // One frame per input burst; there is no perpetual animation loop.
-      if (!scrollFrame) scrollFrame = window.requestAnimationFrame(updateScroll);
-    }
-
-    // Nothing is hidden unless an observer was successfully created. Unsupported
-    // or failed initialization stays visible; later scrolls retain pending reveals.
-    scheduleScroll();
-    if ('IntersectionObserver' in window && revealItems.length) {
-      try {
-        observer = new IntersectionObserver((entries) => {
-          entries.forEach((entry) => {
-            if (!entry.isIntersecting) return;
-            revealContent(entry.target);
-          });
-        }, { threshold: 0.08, rootMargin: '0px 0px -24px 0px' });
-        revealItems.forEach((element) => {
-          const parsedDelay = Number.parseInt(element.dataset.delay || '0', 10);
-          element.style.setProperty('--reveal-delay', clamp(Number.isFinite(parsedDelay) ? parsedDelay : 0, 0, 500) + 'ms');
-          element.classList.add('reveal-ready');
-          pendingReveals.add(element);
-          observer.observe(element);
-        });
-      } catch (_) { showAllContent(); }
-    } else {
-      showAllContent();
-    }
-
-    // Keyboard focus always reveals its containing section immediately.
-    document.addEventListener('focusin', (event) => {
-      if (!(event.target instanceof Element)) return;
-      const element = event.target.closest('[data-reveal]');
-      if (element) revealContent(element);
-    });
-
-    visualCards.forEach((element) => {
-      element.addEventListener('pointermove', (event) => {
-        pendingTilt = { element: element, x: event.clientX, y: event.clientY };
-        if (tiltFrame) return;
-        tiltFrame = window.requestAnimationFrame(() => {
-          tiltFrame = 0;
-          if (!pendingTilt) return;
-          const item = pendingTilt;
-          pendingTilt = null;
-          const rect = item.element.getBoundingClientRect();
-          if (!rect.width || !rect.height) return;
-          item.element.style.setProperty('--tilt-x', (-clamp((item.y - rect.top) / rect.height - 0.5, -0.5, 0.5) * 5).toFixed(2) + 'deg');
-          item.element.style.setProperty('--tilt-y', (clamp((item.x - rect.left) / rect.width - 0.5, -0.5, 0.5) * 6).toFixed(2) + 'deg');
-        });
-      }, { passive: true });
-      element.addEventListener('pointerleave', resetTilt, { passive: true });
-      element.addEventListener('pointercancel', resetTilt, { passive: true });
-    });
 
     const menuButton = query('.menu-toggle');
     const mobileNav = query('#mobile-nav');
@@ -264,6 +160,10 @@
       // Release our locks unconditionally, including pagehide/bfcache recovery.
       const wasHidden = !mobileNav || mobileNav.hidden;
       menuOpen = false;
+      if (window.visualViewport) {
+        window.visualViewport.removeEventListener('resize', scheduleMenuViewport);
+        window.visualViewport.removeEventListener('scroll', scheduleMenuViewport);
+      }
       document.removeEventListener('touchstart', onMenuTouchStart, true);
       document.removeEventListener('touchmove', onMenuTouchMove, true);
       document.removeEventListener('touchend', clearMenuTouch, true);
@@ -334,6 +234,10 @@
       // Pointer activation keeps focus on the toggle and dismisses a form
       // keyboard without jumping to a distant link in the menu.
       focusWithoutScroll(fromKeyboard && firstLink ? firstLink : menuButton);
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', scheduleMenuViewport, { passive: true });
+        window.visualViewport.addEventListener('scroll', scheduleMenuViewport, { passive: true });
+      }
       syncMenuViewport();
       scheduleMenuViewport();
       transitionMenu(true, wasHidden, false);
@@ -384,51 +288,14 @@
       };
       if (mobileLayout.addEventListener) mobileLayout.addEventListener('change', onLayoutChange);
       else mobileLayout.addListener(onLayoutChange);
-      if (window.visualViewport) {
-        window.visualViewport.addEventListener('resize', scheduleMenuViewport, { passive: true });
-        window.visualViewport.addEventListener('scroll', scheduleMenuViewport, { passive: true });
-      }
+      window.addEventListener('resize', scheduleMenuViewport, { passive: true });
       window.addEventListener('pagehide', () => closeMenu(false, true));
       window.addEventListener('pageshow', (event) => {
         // Initial pageshow can arrive AFTER a visitor's first tap on a slow
         // connection. Only restored documents need a forced state reset.
         if (event.persisted) closeMenu(false, true);
-        scheduleScroll();
       });
     }
-
-    window.addEventListener('scroll', scheduleScroll, { passive: true });
-    window.addEventListener('resize', () => {
-      if (menuOpen && !mobileLayout.matches) closeMenu(false, true);
-      else scheduleMenuViewport();
-      resetTilt();
-      scheduleScroll();
-    }, { passive: true });
-    const filterButtons = all('[data-filter]');
-    const filterCards = all('[data-category]');
-    const filterStatus = query('#filter-status');
-    const allowedFilters = new Set(['all', 'web', 'system', 'data']);
-    if (filterStatus && !filterStatus.hasAttribute('aria-live')) filterStatus.setAttribute('aria-live', 'polite');
-    filterButtons.forEach((button) => {
-      button.addEventListener('click', () => {
-        const filter = button.dataset.filter;
-        if (!allowedFilters.has(filter)) return;
-        filterButtons.forEach((item) => {
-          const selected = item === button;
-          item.setAttribute('aria-pressed', String(selected));
-          item.classList.toggle('is-active', selected);
-        });
-        let visible = 0;
-        filterCards.forEach((card) => {
-          const categories = (card.dataset.category || '').split(/[\s,]+/);
-          const show = filter === 'all' || categories.includes(filter);
-          card.hidden = !show;
-          if (show) { visible += 1; card.classList.add('revealed'); }
-        });
-        if (filterStatus) filterStatus.textContent = visible + '개의 서비스를 보고 있어요.';
-        scheduleScroll();
-      });
-    });
 
     // Push fixed, non-personal labels only. Never push URLs, form text, phone
     // numbers, email addresses, or the visitor's query string to analytics.
@@ -463,7 +330,7 @@
         } else if (serviceLabels[name]) {
           eventName = 'service_click'; label = serviceLabels[name];
         } else if (Object.prototype.hasOwnProperty.call(navLabels, name)) {
-          eventName = 'nav_click'; label = parsed.hash === '#business' ? 'business' : parsed.hash === '#services' ? 'services' : navLabels[name];
+          eventName = 'nav_click'; label = parsed.hash === '#platform' ? 'workplace' : parsed.hash === '#business' ? 'business' : parsed.hash === '#services' ? 'services' : navLabels[name];
         }
       }
       if (!eventName) return;
