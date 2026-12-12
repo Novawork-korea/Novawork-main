@@ -138,7 +138,7 @@
 
     const menuButton = query('.menu-toggle');
     const mobileNav = query('#mobile-nav');
-    const mobileLayout = window.matchMedia(body.classList.contains('b2b') ? '(max-width: 960px)' : '(max-width: 760px)');
+    const mobileLayout = window.matchMedia('(max-width: 960px)');
     let menuOpen = false;
     let savedOverflow = null;
     let inertElements = [];
@@ -442,7 +442,7 @@
     };
     const navLabels = {
       'index.html': 'home', '': 'home', 'services.html': 'services',
-      'portfolio.html': 'work', 'about.html': 'about', 'faq.html': 'faq'
+      'about.html': 'about', 'faq.html': 'faq'
     };
     document.addEventListener('click', (event) => {
       if (!(event.target instanceof Element)) return;
