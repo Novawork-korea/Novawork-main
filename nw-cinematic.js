@@ -9,9 +9,39 @@
   const paths = Array.from(diagram.querySelectorAll('.trunk'), (el, i) => ({
     el, start: i % 4 < 2 ? .06 : .49
   }));
-  const nodes = Array.from(diagram.querySelectorAll('.netNode'), (el, i) => ({
+  const nodes = Array.from(diagram.querySelectorAll('.source,.report,.outcome'), (el, i) => ({
     el, start: nodeStarts[i]
   }));
+
+  // A role comparison, independent of the live portal and the home demo.
+  const selector = diagram.querySelector('.decision');
+  if (selector) {
+    const buttons = [...selector.querySelectorAll('button')];
+    const state = diagram.querySelector('[data-decision]');
+    const summary = section.querySelector('.decision-summary');
+    const outputs = [...diagram.querySelectorAll('.outcome')];
+    const entries = [
+      outputs.map(item => [item.querySelector('b').textContent, item.querySelector('small').textContent]),
+      [['수정 후 재제출', '반려 사유 확인'], ['재검토 대기', '수정본 제출 후 검토']],
+      [['승인본 공유', '권한이 있는 부서만'], ['결재 이력 확인', '승인본 수정 불가']]
+    ];
+    buttons.forEach((button, choice) => button.addEventListener('click', () => {
+      if (button.getAttribute('aria-pressed') === 'true') return;
+      buttons.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
+      state.textContent = button.textContent;
+      outputs.forEach((item, index) => {
+        const [action, detail] = entries[choice][index];
+        item.querySelector('b').textContent = action;
+        item.querySelector('small').textContent = detail;
+        item.animate?.([{opacity: .45, transform: 'translateY(8px)'}, {opacity: 1, transform: 'translateY(0)'}],
+          {duration: 300, easing: 'cubic-bezier(.2,.8,.25,1)'});
+      });
+      summary.textContent = button.textContent + '. ' + outputs.map((item, index) =>
+        [item.querySelector('span').textContent, ...entries[choice][index]].join(', ')).join('. ');
+    }));
+    selector.hidden = false;
+    summary.hidden = false;
+  }
   let raf = 0;
   function draw() {
     raf = 0;
