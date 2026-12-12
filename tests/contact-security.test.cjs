@@ -123,11 +123,21 @@ function setup({ search = '', service = '' } = {}) {
   };
 }
 
-test('only declared service aliases populate empty fields', () => {
+test('legacy service links select the matching topic without inventing visitor input', () => {
   for (const name of ['__proto__', 'constructor', 'toString', 'valueOf', 'hasOwnProperty']) {
-    assert.equal(setup({ search: '?service=' + name }).fields.service.value, '');
+    const page = setup({ search: '?service=' + name });
+    assert.equal(page.topic.value, '');
+    assert.equal(page.fields.service.value, '');
   }
-  assert.match(setup({ search: '?service=automation' }).fields.service.value, /반복/);
+  for (const [alias, key] of Object.entries({
+    homepage: 'website', care: 'website', analytics: 'website', 'homepage-landing': 'website',
+    'ga4-gtm': 'website', 'homepage-fix': 'website', system: 'system', 'react-firebase-admin': 'system',
+    'web-crawling': 'automation', automation: 'automation', ai: 'automation', 'gpt-ai-chatbot': 'automation'
+  })) {
+    const page = setup({ search: '?service=' + alias });
+    assert.equal(page.topic.value, key);
+    assert.equal(page.fields.service.value, '');
+  }
   assert.equal(setup({ search: '?service=automation', service: 'Restored text' }).fields.service.value, 'Restored text');
 });
 
@@ -274,33 +284,25 @@ test('PII is not persisted and tracking fields omit query strings and fragments'
   assert.equal(phone.hidden.email.value, '');
   assert.equal(phone.hidden.phone.value, '+82 10-1234-5678');
 });
-test('case context is allowlisted and preserves the existing enquiry contract', () => {
-  const cases = {
-    'naver-rank': '네이버 순위 확인 사례처럼 반복 확인과 기록을 줄이고 싶어요.',
-    'customer-portal': '고객 포털 사례처럼 계정별로 업무 도구를 제공하고 싶어요.',
-    'order-demo': '도면·발주 시안처럼 파일 검토와 진행 현황을 정리하고 싶어요.',
-    'inflow-demo': '유입 경로 시안처럼 채널별 이동과 결과를 확인하고 싶어요.',
-  };
-  for (const [slug, context] of Object.entries(cases)) {
-    const page = setup({ search: '?case=' + slug });
-    assert.equal(page.fields.service.value, context);
+test('retired case links cannot prefill or submit a context', () => {
+  for (const slug of ['naver-rank', 'customer-portal', 'order-demo', 'inflow-demo',
+    'unknown', '__proto__', 'constructor', 'toString', '<svg/onload=alert(1)>']) {
+    const page = setup({ search: '?case=' + encodeURIComponent(slug) });
+    assert.equal(page.topic.value, '');
+    assert.equal(page.fields.service.value, '');
     assert.equal(page.fields.message.value, 'This synthetic enquiry is never sent to any server.');
     page.submit();
     assert.equal(page.hidden.service.value, '기타');
-    assert.equal(page.hidden.service_other.value, context);
-  }
-  for (const slug of ['unknown', '__proto__', 'constructor', 'toString', '<svg/onload=alert(1)>']) {
-    assert.equal(setup({ search: '?case=' + encodeURIComponent(slug) }).fields.service.value, '');
+    assert.equal(page.hidden.service_other.value, '상담 후 결정');
   }
 });
 
-test('case links preserve restored input and coexist with service and preview links', () => {
+test('retired links do not override restored input, preview or a valid topic', () => {
   assert.equal(setup({ search: '?case=naver-rank', service: 'Restored text' }).fields.service.value, 'Restored text');
-  assert.equal(setup({ search: '?service=automation&case=naver-rank' }).fields.service.value,
-    setup({ search: '?service=automation' }).fields.service.value);
+  assert.equal(setup({ search: '?service=automation&case=naver-rank' }).topic.value, 'automation');
   const page = setup({ search: '?intent=preview&case=order-demo' });
   page.submit();
-  assert.match(page.hidden.service_other.value, /^무료 시안 요청 · 도면·발주 시안처럼/);
+  assert.equal(page.hidden.service_other.value, '무료 시안 요청');
 });
 
 test('business topic selection respects allowlists, legacy context, and restored text', () => {
@@ -311,24 +313,26 @@ test('business topic selection respects allowlists, legacy context, and restored
   for (const [key, value] of Object.entries(business)) {
     const page = setup({ search: '?topic=' + key });
     assert.equal(page.topic.value, key);
-    assert.equal(page.fields.service.value, value);
+    assert.equal(page.fields.service.value, '');
     page.submit();
     assert.equal(page.hidden.service.value, '기타');
     assert.equal(page.hidden.service_other.value, value);
   }
   for (const key of ['__proto__','valueOf','constructor','preview','arbitrary']) {
-    assert.equal(setup({ search: '?topic=' + key }).fields.service.value, '');
+    const page = setup({ search: '?topic=' + key });
+    assert.equal(page.topic.value, '');
+    assert.equal(page.fields.service.value, '');
   }
   assert.equal(setup({ search: '?topic=program', service: 'Visitor context' }).fields.service.value, 'Visitor context');
-  assert.equal(setup({ search: '?topic=program&case=customer-portal' }).topic.value, 'customer-portal');
-  assert.equal(setup({ search: '?topic=program&case=customer-portal&service=ai' }).topic.value, '');
+  assert.equal(setup({ search: '?topic=program&case=customer-portal' }).topic.value, 'program');
+  assert.equal(setup({ search: '?topic=program&case=customer-portal&service=ai' }).topic.value, 'automation');
 });
 
 test('switching topics preserves edits and does not clear duplicate submission protection', () => {
   const page = setup({ search: '?topic=program' });
   page.topic.value = 'training';
   page.topic.dispatch('change');
-  assert.equal(page.fields.service.value, '기업 교육');
+  assert.equal(page.fields.service.value, '');
   page.fields.service.value = 'Edited context';
   page.fields.service.dispatch('input');
   page.topic.value = 'website';

@@ -161,6 +161,21 @@ class SiteSecurityTests(unittest.TestCase):
                             self.assertIsNotNone(target, "Linked HTML page must be included in checks")
                             self.assertIn(unquote(url.fragment), target.ids, "Missing fragment target")
 
+    def test_retired_work_is_not_advertised_and_old_links_have_a_safe_destination(self):
+        for name, page in self.pages.items():
+            with self.subTest(page=name):
+                self.assertNotRegex(page.source, r"작업\s*사례|portfolio\.html|[?&]case=|caseStudy")
+                self.assertNotRegex(page.source, r"naver-rank|order-demo|inflow-demo")
+        self.assertNotIn("portfolio.html", (ROOT / "sitemap.xml").read_text(encoding="utf-8"))
+        redirect = self.pages["portfolio.html"]
+        self.assertIn("noindex", redirect.matching("meta", name="robots")[0]["content"].lower())
+        self.assertEqual(redirect.matching("link", rel="canonical")[0]["href"], "https://novawork.kr/")
+        refresh = [m["content"] for m in redirect.matching("meta")
+                   if m.get("http-equiv", "").lower() == "refresh"]
+        self.assertEqual(len(refresh), 1)
+        self.assertRegex(refresh[0], r"(?i)^0\s*;\s*url\s*=\s*index\.html#business$")
+        self.assertTrue(redirect.matching("a", href="index.html#business"))
+
     def test_svg_documents_are_valid_xml(self):
         files = list(ROOT.glob("*.svg")) + list((ROOT / "assets").rglob("*.svg"))
         self.assertTrue(files)
@@ -180,7 +195,7 @@ class SiteSecurityTests(unittest.TestCase):
                 expected.update({"nw-home.js", "nw-logo-intro.js"})
             if name == "services.html":
                 expected.add("nw-page-motion.js")
-            if name in {"portfolio.html", "about.html"}:
+            if name == "about.html":
                 expected.add("nw-cinematic.js")
             if name == "contact.html":
                 expected.add("nw-contact.js")

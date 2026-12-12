@@ -1,5 +1,29 @@
 # NOVAWORK website
 
+## Enterprise platform site (2026-12-12; supersedes presentation notes below)
+
+- No public portfolio. All old portfolio deep links resolve to the business section
+  via a static noindex redirect. Do not add case studies, delivery badges, sample
+  client results or case defaults to consultation. Keep the named route as a
+  compatible redirect, excluded from sitemap.xml.
+- nw-business.css and nw-motion.js provide the shared shell (compact up to 960px);
+  supporting pages include nw-detail.css. Only the original 17 home paths animate,
+  once on entry. About keeps the same paths as a static mark. Preserve order.
+- Home uses ordinary page scroll. nw-home.js adjusts the perspective of a single
+  illustrative workspace; its three views switch only on user selection. No live
+  data, pinned scenes or scrolling overrides. About uses nw-cinematic.js to draw
+  routes according to the network's current location. Services keeps seven native
+  disclosures with nw-page-motion.js. Keep motion independent of OS preferences.
+- Contact accepts only the allowed topic and service keys; the situation field
+  belongs to the visitor. Combine topic and optional input in service_other at
+  submission. Keep existing preview intent handling, form field names, validation,
+  GAS action, CSP, GTM exclusions and portal redirect. Never test with live data.
+- Regenerate inline hashes with npm run security:write. Run npm test, npm run
+  test:browser and npm run test:subpages before merge. Verify Pages deployment
+  separately. Production portal Worker deployment is independent.
+
+## Historical release notes
+
 ## Business website (2026-12-12; supersedes the visual layout notes below)
 
 - The five main routes (index, portfolio, services, about, contact) use
