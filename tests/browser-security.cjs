@@ -250,6 +250,31 @@ async function main() {
     }
     await review.click();
     await checkReview('작성 중', '검토 요청');
+    // One report drives all three views. Cancelling a re-request keeps the
+    // saved revision, and a second request must not create a duplicate copy.
+    await review.click();
+    await platform.locator('[data-reject]').click();
+    await checkReview('반려', '보완 후 재제출');
+    await review.click();
+    await checkReview('검토 중', '요청 취소');
+    await review.click();
+    await checkReview('반려', '재제출');
+    await review.click();
+    await platform.locator('[data-approve]').click();
+    await checkReview('승인 완료', '다시 체험');
+    await platform.locator('[data-view="team"]').click();
+    assert.equal(await platform.locator('[data-done]').innerText(), '2');
+    assert.equal(await platform.locator('[data-owner]').innerText(), '담당자 · 나');
+    assert.equal(await platform.locator('[data-reviewer]').innerText(), '검토자 · 팀장');
+    await platform.locator('[data-view="files"]').click();
+    assert.equal(await platform.locator('#our-files [data-version]').innerText(), '버전 3');
+    assert.deepEqual(await platform.locator('[data-log] [data-record] dt').allTextContents(),
+      ['v3','v3','v3','v2','v2']);
+    await platform.locator('[data-view="today"]').click();
+    await review.click();
+    await checkReview('작성 중', '검토 요청');
+    assert.equal(await platform.locator('[data-record]').count(), 0);
+    assert.equal(await platform.locator('[data-done]').textContent(), '1');
     // Optional analytics fixtures can send their own mocked telemetry.
     if (!analyticsFixtures) assert.equal(ctx.remoteRequests.length, remoteBefore, 'Review changes must stay local');
     assert.equal(ctx.submissions.length, 0, 'Illustration must not post form data');
