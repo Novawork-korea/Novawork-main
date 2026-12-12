@@ -22,7 +22,11 @@
     const bounds = hero.getBoundingClientRect();
     const drift = Math.min(1, Math.max(0, -bounds.top / bounds.height)).toFixed(4);
     if (hero.style.getPropertyValue('--drift') !== drift) hero.style.setProperty('--drift',drift);
-    const visible = innerHeight - surface.getBoundingClientRect().top;
+    // Layout offsets don't include the transform on the workspace. Measuring
+    // its projected rectangle fed the previous frame back into the next one.
+    const wrapper = surface.parentElement;
+    const top = wrapper.getBoundingClientRect().top + surface.offsetTop - wrapper.offsetTop;
+    const visible = innerHeight - top;
     const travel = Math.min(surface.offsetHeight * .62, innerHeight * .65);
     const progress = Math.max(0, Math.min(1, visible / Math.max(1, travel)));
     if (progress >= .65) stage.classList.add('in-view');
