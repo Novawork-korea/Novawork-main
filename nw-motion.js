@@ -14,6 +14,16 @@
     const clamp = (number, minimum, maximum) => Math.min(maximum, Math.max(minimum, number));
     const header = query('.site-header');
 
+    // Let history and fragment restoration finish with native, instant
+    // positioning. Smooth only subsequent in-page navigation.
+    const root = document.documentElement;
+    function enableLinks() {
+      requestAnimationFrame(() => root.classList.add('smooth-links'));
+    }
+    if (document.readyState === 'complete') enableLinks();
+    window.addEventListener('pageshow', enableLinks);
+    window.addEventListener('pagehide', () => root.classList.remove('smooth-links'));
+
     // Static content stays readable before observation and without JS. Trigger
     // each CSS entrance once; never poll layout or run a scroll loop for it.
     if (typeof IntersectionObserver === 'function') {

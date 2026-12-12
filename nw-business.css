@@ -552,10 +552,12 @@ to{clip-path:inset(0)}
 }
 
 /* Native navigation and one-shot entrances. Keep all content visible if scripts fail. */
-html{scroll-behavior:smooth}
+html.smooth-links{scroll-behavior:smooth}
+/* Keep a moving illustration from becoming the browser's scroll anchor. */
+.console{overflow-anchor:none}
 [data-reveal].revealed:where(:not(article)){animation:nw-rise .62s cubic-bezier(.18,.78,.23,1) backwards}
 [data-reveal].in-place.revealed:where(:not(article)){animation-name:nw-arrive;animation-duration:.32s}
-@keyframes nw-arrive{from{opacity:.82;transform:translate3d(0,9px,0)}to{opacity:1;transform:none}}
+@keyframes nw-arrive{from{opacity:.82}to{opacity:1}}
 [data-reveal]:focus-within{animation-duration:0s!important}
 @keyframes nw-rise{from{opacity:.34;transform:translate3d(0,30px,0)}to{opacity:1;transform:none}}
 .nw-home-ready [data-nw-logo-intro]:not([data-nw-intro-ready]) .logoArt{animation:nw-wait .01s 1s backwards}
@@ -579,7 +581,7 @@ html{scroll-behavior:smooth}
 .pf-tools button[aria-pressed=true]:after{transform:scaleX(1)}
 .pf-tools button[aria-pressed=true] svg,.pf-tools button:hover{color:var(--copper)}
 [data-screen]{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);padding:var(--inset) 0;line-height:1.55}
-[data-screen]{animation:nw-view .38s cubic-bezier(.18,.72,.22,1) backwards}
+[data-screen].switching{animation:nw-view .38s cubic-bezier(.18,.72,.22,1) backwards}
 @keyframes nw-view{from{opacity:.28;transform:translate3d(0,13px,0)}}
 .pf-main,.pf-side{padding-inline:var(--inset)}
 .pf-side{border-left:var(--border)}

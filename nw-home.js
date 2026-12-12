@@ -6,12 +6,15 @@
   const controls = stage.querySelector('.pf-tools');
   const views = [...controls.querySelectorAll('[data-view]')];
   const screens = [...stage.querySelectorAll('[data-screen]')];
-  function select(view) {
+  function select(view, animate = true) {
     views.forEach(button => button.setAttribute('aria-pressed', String(button === view)));
-    screens.forEach(pane => { pane.hidden = pane.dataset.screen !== view.dataset.view; });
+    screens.forEach(pane => {
+      pane.hidden = pane.dataset.screen !== view.dataset.view;
+      pane.classList.toggle('switching', animate && !pane.hidden);
+    });
   }
   views.forEach(view => view.addEventListener('click', () => select(view)));
-  select(views[0]);
+  select(views[0], false);
   controls.hidden = false;
 
   const review = stage.querySelector('[data-review]');
