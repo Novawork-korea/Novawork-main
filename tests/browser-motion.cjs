@@ -26,7 +26,8 @@ async function settleScroll(page) {
   for(const [engine,type] of [['chromium',chromium],['webkit',webkit]]){
    browser=await type.launch();
    for(const [width,height] of viewports){
-    const ctx=await browser.newContext({viewport:{width,height},reducedMotion:'reduce'});
+    const checkTouch=engine==='chromium'&&width===390;
+    const ctx=await browser.newContext({viewport:{width,height},reducedMotion:'reduce',hasTouch:checkTouch});
     await ctx.route('**/*',route=>route.request().url().startsWith(origin+'/')&&route.request().method()==='GET'?route.continue():route.abort());
     const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
     // Calibrate the engine's reload behavior on a document with no application JS.
@@ -42,10 +43,12 @@ async function settleScroll(page) {
     // Observe real view entrances. Do not synthesize or fast-forward motion.
     await page.addInitScript(()=>{
       window.__openedViews=[];
-      document.addEventListener('animationstart',event=>{
+      function observeEntrance(event){
         const pane=event.target.closest('#platform [data-screen]');
         if(pane&&!pane.hidden)window.__openedViews.push(pane.dataset.screen);
-      });
+      }
+      document.addEventListener('animationstart',observeEntrance);
+      document.addEventListener('transitionstart',observeEntrance);
     });
     await page.goto(origin+'/index.html');
     const logo=page.locator('[data-nw-logo-intro] .nw-intro-piece');
@@ -53,6 +56,9 @@ async function settleScroll(page) {
     const paths=await logo.evaluateAll(nodes=>nodes.map(p=>p.getAttribute('d')));
     const platform=page.locator('#platform');
     const workspace=platform.locator('.console');
+    const heading='#platform .pf-title[data-reveal]';
+    const business='#business .intro[data-reveal]';
+    assert.equal(await page.locator(business+':not(.revealed)').count(),1,'offscreen business heading waits for entry');
     const top=el=>el.evaluate(node=>node.getBoundingClientRect().top);
     const center=async el=>{
       await el.evaluate(node=>node.scrollIntoView({block:'center',behavior:'instant'}));
@@ -71,11 +77,10 @@ async function settleScroll(page) {
       assert(!['fixed','sticky'].includes(await node.evaluate(el=>getComputedStyle(el).position)),
         'no pin on homepage at '+width+'×'+height);
     }
-    const projection=()=>workspace.evaluate(el=>getComputedStyle(el).transform);
-    const approach=await projection();
-    await wheel(page.locator('.hero'),60);
+    // Measure the stationary section, never an animating child. The initial
+    // wheel must work immediately, even while the logo is assembling.
+    await wheel(platform,60);
     await center(workspace);
-    assert.notEqual(await projection(),approach,'whole workspace should change perspective on entry');
     await wheel(platform,70);
     await wheel(platform,-70);
     const restoreBefore=await page.evaluate(()=>({y:scrollY,height:document.documentElement.scrollHeight}));
@@ -91,16 +96,58 @@ async function settleScroll(page) {
     await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));
     await settleScroll(page);
     assert.equal(await page.evaluate(()=>scrollY),0);
-    assert.equal(await projection(),approach,'reverse scroll restores the initial projection');
     checks++;console.log('PASS',engine,'ordinary-flow home / native wheel / reverse / reload',width,height);
 
+    // Test the real same-document anchor separately from position fixtures.
+    // Engines choose their own duration (and may skip easing in headless mode).
+    assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).scrollBehavior),'smooth');
+    const readable=async selector=>{
+      await page.waitForFunction(selector=>{
+        const el=document.querySelector(selector);
+        if(!el?.classList.contains('revealed'))return false;
+        const rect=el.getBoundingClientRect(),style=getComputedStyle(el);
+        return rect.width>0&&rect.height>0&&rect.top<innerHeight&&rect.bottom>0&&
+          Number(style.opacity)>.99&&style.visibility==='visible';
+      },selector,{timeout:5000});
+    };
+    await page.locator('.hero a[href="#platform"]').first().click();
+    await page.waitForURL(origin+'/index.html#platform');
+    await readable(heading);
+    await settleScroll(page);
+    assert(await top(platform)<height,'fragment must bring the platform into view');
+    await page.evaluate(()=>scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));
+    await center(page.locator(business));
+    await readable(business);
+    await center(page.locator(heading));
+    await readable(heading);
+    assert.equal(await page.locator(business+'.revealed').count(),1,'revealed content stays available on reverse scroll');
+    checks++;console.log('PASS',engine,'native smooth anchor / reveal / fast forward and back',width,height);
+
+    if(checkTouch){
+      // Playwright's touchscreen.tap cannot drag. Exercise a full native swipe
+      // via Chromium input emulation on a fresh entry, not a DOM touch event.
+      await page.goto(origin+'/index.html?touch');
+      await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));
+      const session=await ctx.newCDPSession(page);
+      const input=(type,y)=>session.send('Input.dispatchTouchEvent',{type,touchPoints:y?[{x:195,y}]:[]});
+      await input('touchStart',580);
+      for(const y of [550,505,460,420])await input('touchMove',y);
+      await input('touchEnd');
+      await page.waitForFunction(()=>scrollY>70,null,{timeout:5000});
+      await settleScroll(page);
+      await session.detach();
+      checks++;console.log('PASS',engine,'emulated native touch scrolling',width,height);
+    }
+
     const buttons=platform.locator('button[data-view]');
-    assert.equal(await buttons.count(),3);
+    assert.deepEqual(await buttons.evaluateAll(nodes=>nodes.map(el=>[el.dataset.view,el.textContent.trim()])),
+      [['today','내 업무'],['team','팀 현황'],['files','자료 공유']]);
     assert.equal(await platform.locator('[data-screen]').count(),3);
     assert.equal(await buttons.first().getAttribute('aria-pressed'),'true');
+    assert(await platform.locator('[data-screen="today"]').isVisible());
     await center(workspace);
     const contents=new Set();
-    for(const key of ['roles','sync','approval']){
+    for(const key of ['team','files','today']){
       const control=platform.locator('button[data-view="'+key+'"]');
       const pane=platform.locator('[data-screen="'+key+'"]');
       if(height<550)await center(control);
