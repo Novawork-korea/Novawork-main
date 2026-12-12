@@ -38,88 +38,182 @@ async function settleScroll(page) {
     try {await page.waitForFunction(y=>Math.abs(scrollY-y)<4,controlY,{timeout:1500});}catch(_){nativeReloadRestores=false;}
     reloadCapabilities.push({engine,width,height,nativeReloadRestores});
     console.log('NATIVE_RELOAD_CONTROL',engine,width,height,JSON.stringify({before:controlY,after:await page.evaluate(()=>scrollY),nativeReloadRestores}));
+
+    // Sample real CSS motion, including when the device requests reduced motion.
+    // Do not fast-forward animations or change their implementation in the tests.
+    await page.addInitScript(()=>{
+      window.__movingPanels=[];
+      document.addEventListener('animationstart',e=>{
+        const panel=e.target;
+        if(!panel.matches('.exhibit .panel, #roleBoard .panel'))return;
+        const start=getComputedStyle(panel).transform;
+        panel.addEventListener('animationend',event=>{
+          if(event.target===panel&&event.animationName===e.animationName&&
+             start!==getComputedStyle(panel).transform) {
+            window.__movingPanels.push(panel.closest('.caseStudy')?.id||
+              (panel.classList.contains('staff')?'staff':'client'));
+          }
+        });
+      });
+    });
     await page.goto(origin+'/index.html');
-    await page.waitForFunction(()=>document.querySelector('[data-nw-sequence]').dataset.sequenceReady==='true');
-    const mode=await page.locator('[data-nw-sequence]').getAttribute('data-layout');
-    if(mode!=='flow'){
-     // The pin entrance used to consume hundreds of pixels with no visible part.
-     await page.evaluate(()=>{const s=document.querySelector('[data-nw-sequence]');scrollTo({top:scrollY+s.getBoundingClientRect().top-document.querySelector('.site-header').offsetHeight,behavior:'instant'});});
-     await page.waitForFunction(()=>Number(document.querySelector('[data-sequence-part="nav"]').style.opacity)>.2);
-     assert(await page.locator('[data-sequence-part="nav"]').evaluate(el=>{const r=el.getBoundingClientRect(),pin=el.closest('.nw-sequence-pin').getBoundingClientRect();return r.bottom>pin.top+20&&r.top<pin.bottom-20;}),'first part must actually intersect the stage');
-     const before=await page.locator('[data-sequence-part="nav"]').getAttribute('style');
-     const y=await page.evaluate(()=>scrollY);
-     await page.mouse.wheel(0,40);
-     await page.waitForFunction(y=>scrollY>y+30,y);
-     await page.waitForFunction(before=>document.querySelector('[data-sequence-part="nav"]').getAttribute('style')!==before,before);
-     assert.equal(await page.locator('.nw-sequence-intro').evaluate(el=>getComputedStyle(el).position),'relative');
-     await page.evaluate(()=>{const s=document.querySelector('[data-nw-sequence]');scrollTo({top:scrollY+s.getBoundingClientRect().top+(s.offsetHeight-innerHeight)*.65,behavior:'instant'});});
-     await page.waitForFunction(()=>Number(document.querySelector('[data-nw-sequence]').dataset.progress)>.5);
-     await settleScroll(page);
-     const restoredY=await page.evaluate(()=>scrollY);
-     const restoreBefore=await page.evaluate(()=>({y:scrollY,height:document.documentElement.scrollHeight,hero:document.querySelector('.unified-hero').getBoundingClientRect().height,intro:document.querySelector('.nw-sequence-intro').getBoundingClientRect().height,stage:document.querySelector('[data-nw-sequence]').getBoundingClientRect().height,fonts:document.fonts.status}));
-     await page.reload();
-     await page.waitForFunction(()=>document.querySelector('[data-nw-sequence]').dataset.sequenceReady==='true');
-     if(nativeReloadRestores) await page.waitForFunction(y=>Math.abs(scrollY-y)<4,restoredY,{timeout:5000});
-     assert.equal(await page.evaluate(()=>document.documentElement.scrollHeight),restoreBefore.height,'reload must retain reserved document height');
-     const reloadedY=await page.evaluate(()=>scrollY);
-     const reloadedProgress=await page.locator('[data-nw-sequence]').getAttribute('data-progress');
-     const reloadWheel=await page.evaluate(()=>Math.max(60,document.querySelector('[data-nw-sequence]').getBoundingClientRect().top-document.querySelector('.site-header').offsetHeight+60));
-     await page.mouse.wheel(0,reloadWheel);
-     await page.waitForFunction(y=>scrollY>y+40,reloadedY);
-     await page.waitForFunction(p=>document.querySelector('[data-nw-sequence]').dataset.progress!==p,reloadedProgress);
-     if(!nativeReloadRestores) console.log('LIMIT',engine,width,height,'native reload position is unsupported by the static control; reserved height and live reload response verified');
-     await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));
-     await page.waitForFunction(()=>Number(document.querySelector('[data-nw-sequence]').dataset.progress)===0);
-    }else assert.equal(await page.locator('.nw-sequence-pin').evaluate(el=>getComputedStyle(el).position),'relative');
-    assert.equal(await page.locator('.nw-intro-svg path').count(),17);
-    checks++;console.log('PASS',engine,'responsive home entry / native wheel / reverse / reload response',width,height,mode);
+    await page.waitForFunction(()=>document.querySelector('#order').dataset.sequenceReady==='true');
+    const logo=page.locator('[data-nw-logo-intro] .nw-intro-piece');
+    assert.equal(await logo.count(),17);
+    const paths=await logo.evaluateAll(nodes=>nodes.map(p=>p.getAttribute('d')));
+    const seq=page.locator('#order');
+    const scrollToMid=async()=>{
+      // Find the middle of the actual painted route, independent of the
+      // height of the stage, label wrapping or its responsive lead-in.
+      let [lo,hi]=await seq.evaluate(el=>{
+        const rect=el.getBoundingClientRect();
+        return [scrollY+rect.top-innerHeight,scrollY+rect.bottom];
+      });
+      for(let i=0;i<10;i++){
+        const y=(lo+hi)/2;
+        await page.evaluate(y=>scrollTo({top:y,behavior:'instant'}),y);
+        await settleScroll(page);
+        const t=await progress();
+        if(Math.abs(.49-t)<.025)break;
+        if(t<.49)lo=y;else hi=y;
+      }
+    };
+    const active=async i=>page.waitForFunction(n=>document.querySelectorAll('#order .scene')[n].classList.contains('active'),i);
+    const progress=()=>seq.evaluate(el=>Number(el.dataset.progress));
+    const paint=()=>seq.locator('.route i').evaluate(el=>{
+      const r=el.getBoundingClientRect();return innerWidth<=680?r.height:r.width;
+    });
+    assert.equal(await seq.locator('.scene').count(),3);
+    assert.equal(await seq.locator('.scene.active').count(),1);
+    const mode=await seq.locator('.stage').evaluate(el=>getComputedStyle(el).position);
+    if(width<=680||height<700)assert.notEqual(mode,'sticky','no pin in mobile or short landscape');
+    assert(!['fixed','sticky'].includes(await page.locator('.hero').evaluate(el=>getComputedStyle(el).position)));
+    const heroY=await page.locator('.hero').evaluate(el=>el.getBoundingClientRect().top);
+    await page.mouse.wheel(0,40);
+    await page.waitForFunction(y=>document.querySelector('.hero').getBoundingClientRect().top<y-30,heroY);
+    await settleScroll(page);
+    if(mode==='sticky') {
+      // The first visible phase must already exist when the stage becomes pinned.
+      await seq.evaluate(el=>scrollTo({top:scrollY+el.getBoundingClientRect().top-document.querySelector('.site-header').offsetHeight,behavior:'instant'}));
+      await settleScroll(page);await active(0);
+      assert(await seq.locator('.scene.active .slip').evaluate(el=>{
+        const r=el.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight+1;
+      }),'first order must fit the pinned stage');
+    } else await scrollToMid();
+    const before=await paint(),y=await page.evaluate(()=>scrollY);
+    await page.mouse.wheel(0,40);
+    await page.waitForFunction(y=>scrollY>y+30,y);
+    await settleScroll(page);
+    assert(await paint()>before,'first wheel must advance the painted route');
+    await scrollToMid();await active(1);
+    const restoreBefore=await page.evaluate(()=>({y:scrollY,height:document.documentElement.scrollHeight}));
+    await page.reload();
+    await page.waitForFunction(()=>document.querySelector('#order').dataset.sequenceReady==='true');
+    if(nativeReloadRestores) {
+      await page.waitForFunction(y=>Math.abs(scrollY-y)<4,restoreBefore.y,{timeout:5000});
+      await active(1);
+    } else {
+      console.log('LIMIT',engine,width,height,'native reload unsupported by static control; checking height and wheel response');
+      await scrollToMid();
+    }
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollHeight),restoreBefore.height,'reload must retain reserved document height');
+    const reloaded=await progress(),reloadedY=await page.evaluate(()=>scrollY);
+    await page.mouse.wheel(0,60);
+    await page.waitForFunction(y=>scrollY>y+40,reloadedY);
+    await settleScroll(page);
+    assert(await progress()>reloaded,'reload must not freeze order progress');
+    await seq.evaluate(el=>scrollTo({top:scrollY+el.getBoundingClientRect().bottom-innerHeight*.25,behavior:'instant'}));
+    await active(2);await settleScroll(page);
+    assert(await progress()>.9);
+    await scrollToMid();await active(1);
+    await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));await settleScroll(page);
+    await active(0);assert.equal(await progress(),0);
+    checks++;console.log('PASS',engine,'responsive home / native wheel / reverse / reload',width,height,mode);
 
     await page.goto(origin+'/portfolio.html');
-    for(const kind of ['rank','portal','order','inflow']){
-     const scene=page.locator('[data-case-motion="'+kind+'"]');
-     await scene.scrollIntoViewIfNeeded();
-     if(kind==='rank') {
-      await page.waitForFunction(()=>Number(document.querySelector('[data-case-motion="rank"]').dataset.motionProgress)>.08);
-      const early=await scene.locator('.cm-input').getAttribute('style');
-      await page.waitForFunction(()=>Number(document.querySelector('[data-case-motion="rank"]').dataset.motionProgress)>.7);
-      assert.notEqual(await scene.locator('.cm-input').getAttribute('style'),early,'the complete input window must visibly move');
-     }
-     await page.waitForFunction(kind=>document.querySelector('[data-case-motion="'+kind+'"]').dataset.motionState==='complete',kind);
-     assert(await scene.locator('figcaption').isVisible());
-     const visible=await scene.locator('[data-case-result]').evaluateAll(els=>els.every(el=>Number(getComputedStyle(el).opacity)===1));
-     assert(visible,kind+' final results');
-     const layout=await scene.evaluate(el=>{
-      const r=n=>{const b=n.getBoundingClientRect();return {left:b.left,right:b.right,top:b.top,bottom:b.bottom};};
-      return {stage:r(el.querySelector('.cm-viewport')),input:r(el.querySelector('.cm-input')),output:r(el.querySelector('.cm-output')),width:innerWidth,
-       clipped:[...el.querySelectorAll('h3,p,dt,dd,.cm-result,.cm-program')].filter(n=>n.scrollWidth>n.clientWidth+2||n.scrollHeight>n.clientHeight+2).map(n=>n.className)};
-     });
-     for(const panel of [layout.input,layout.output]) {
-      assert(panel.left>=layout.stage.left-1&&panel.right<=layout.stage.right+1&&panel.top>=layout.stage.top-1&&panel.bottom<=layout.stage.bottom+1,JSON.stringify({kind,...layout}));
-     }
-     assert(layout.width<=640?layout.input.bottom+8<=layout.output.top:layout.input.right+8<=layout.output.left,'final windows must not overlap: '+JSON.stringify({kind,...layout}));
-     assert.deepEqual(layout.clipped,[],kind+' final text clipping');
+    const labels={'naver-rank':'납품 완료','customer-portal':'자체 테스트','order-demo':'디자인 시안','inflow-demo':'디자인 시안'};
+    for(const [kind,label] of Object.entries(labels)){
+      const link=page.locator('#cases a[href="#'+kind+'"]');
+      if(kind!=='naver-rank')await link.click();
+      const scene=page.locator('#'+kind);
+      await scene.waitFor({state:'visible'});
+      assert.equal(await page.locator('.caseStudy:visible').count(),1);
+      assert.equal(await link.locator('small').innerText(),label);
+      assert.equal(await scene.locator('.kind').innerText(),label);
+      const panel=scene.locator('.exhibit .panel');
+      await panel.scrollIntoViewIfNeeded();
+      await page.waitForFunction(slug=>window.__movingPanels.includes(slug),kind,{timeout:6000});
+      await panel.evaluate(el=>Promise.allSettled(el.getAnimations({subtree:true}).map(a=>a.finished)));
+      assert.match(await scene.locator('figcaption').innerText(),/예시/);
+      const layout=await scene.evaluate(el=>{
+        const rect=selector=>el.querySelector(selector).getBoundingClientRect().toJSON();
+        const rows=[...el.querySelectorAll('.record')];
+        // Compare actual text extents to clipping edges. A visible font
+        // overhang alone is not lost text, even if scrollHeight is larger.
+        const clipped=node=>{
+          if(node.scrollWidth>node.clientWidth+2)return true;
+          const range=document.createRange();range.selectNodeContents(node);
+          const lines=[...range.getClientRects()].filter(r=>r.width&&r.height);
+          for(let parent=node;parent&&parent!==document.body;parent=parent.parentElement){
+            const style=getComputedStyle(parent);
+            if(!['hidden','clip'].includes(style.overflowY))continue;
+            const margin=style.overflowY==='clip'?parseFloat(style.overflowClipMargin)||0:0;
+            const box=parent.getBoundingClientRect();
+            const top=box.top+parseFloat(style.borderTopWidth)-margin;
+            const bottom=box.bottom-parseFloat(style.borderBottomWidth)+margin;
+            if(lines.some(r=>r.top<top-2||r.bottom>bottom+2))return true;
+          }
+          return false;
+        };
+        return {stage:rect('.exhibit'),head:rect('.connect'),panel:rect('.panel'),caption:rect('figcaption'),
+          count:rows.length,visible:rows.every(row=>row.offsetHeight>0&&Number(getComputedStyle(row).opacity)===1),
+          clipped:[...el.querySelectorAll('h2,h3,p,.record,.connect,.cap,figcaption')].filter(clipped).map(n=>n.className||n.tagName)};
+      });
+      assert.equal(layout.count,3);assert(layout.visible,kind+' final results');
+      const {stage,head,panel:box,caption}=layout;
+      for(const item of [head,box,caption]){
+        assert(item.left>=stage.left-1&&item.right<=stage.right+1&&item.top>=stage.top-1&&item.bottom<=stage.bottom+1,
+          JSON.stringify({kind,...layout}));
+      }
+      assert(head.bottom+8<=box.top&&box.bottom+8<=caption.top,'case overlap '+JSON.stringify({kind,...layout}));
+      assert.deepEqual(layout.clipped,[],kind+' final text clipping');
     }
     await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));
-    assert.equal(await page.locator('[data-case-motion="rank"]').getAttribute('data-motion-state'),'complete');
-    checks++;console.log('PASS',engine,'four one-time illustrative flows',width,height);
+    assert(await page.locator('#inflow-demo').isVisible(),'leaving the stage retains selected result');
+    checks++;console.log('PASS',engine,'four labelled animated cases',width,height);
 
     await page.goto(origin+'/services.html');
-    for(const [id,index] of [['screen-review',3],['handover',5],['scope',2]]){
-     await page.locator('#'+id).evaluate(el=>scrollTo({top:scrollY+el.getBoundingClientRect().top-100,behavior:'instant'}));
-     await page.waitForFunction(index=>document.querySelector('.sp-process').dataset.currentStep===String(index),index);
+    assert.equal(await page.locator('#milestones details').count(),7);
+    for(const id of ['screen-review','handover','scope']){
+      const step=page.locator('#'+id);
+      await step.locator('summary').click();
+      await page.waitForFunction(id=>document.getElementById(id).open,id);
+      assert.equal(await page.locator('#milestones details[open]').count(),1);
+      const expected=await step.locator('.smallPaper .panel h3').textContent();
+      const activePaper=width>680?'#paper .panel':'#'+id+' .smallPaper .panel';
+      await page.waitForFunction(([selector,title])=>document.querySelector(selector+' h3')?.textContent===title,[activePaper,expected]);
+      assert(await page.locator(activePaper).isVisible());
+      assert.equal(await page.locator(activePaper+' .record').count(),3);
     }
     await page.goto(origin+'/about.html');
-    await page.locator('[data-principle]').first().scrollIntoViewIfNeeded();
-    await page.waitForFunction(()=>document.querySelector('[data-principle]').classList.contains('is-active'));
-    assert.equal(await page.locator('.sp-brand-logo path').count(),17);
-    const first=await page.locator('.cm-camera .cm-studio-screen').getAttribute('style');
-    await page.locator('[data-chapter="2"]').evaluate(el=>scrollTo({top:scrollY+el.getBoundingClientRect().top-110,behavior:'instant'}));
-    await page.waitForFunction(()=>document.querySelector('.cm-story').dataset.storyPhase==='3');
-    assert.notEqual(await page.locator('.cm-camera .cm-studio-screen').getAttribute('style'),first,'studio camera must advance');
-    await page.locator('[data-chapter="0"]').evaluate(el=>scrollTo({top:scrollY+el.getBoundingClientRect().top-110,behavior:'instant'}));
-    await page.waitForFunction(()=>document.querySelector('.cm-story').dataset.storyPhase==='1');
-    const pinned=await page.locator('.cm-story-visual').evaluate(el=>getComputedStyle(el).display!=='none');
-    assert.equal(pinned,width>900&&height>700,'short and portrait layouts must use ordinary flow');
+    assert.deepEqual(await page.locator('.sp-brand-logo path').evaluateAll(nodes=>nodes.map(p=>p.getAttribute('d'))),paths);
+    assert.equal(await page.locator('[data-nw-logo-intro]').count(),0);
+    const roles=page.locator('#roleBoard');
+    assert(await roles.locator('.panel.client').isVisible());
+    const initial=await roles.locator('.panel.client').innerText();
+    for(const [id,role] of [['1','staff'],['0','client']]){
+      const action=page.locator('.lens [data-role="'+id+'"]');
+      await action.click();
+      const panel=roles.locator('.panel.'+role);
+      await panel.waitFor({state:'visible'});
+      await page.waitForFunction(role=>window.__movingPanels.includes(role),role,{timeout:6000});
+      assert.equal(await action.getAttribute('aria-pressed'),'true');
+      assert.equal(await roles.locator('.panel:visible').count(),1);
+      const content=await panel.innerText();
+      assert.match(content,/#NW-024/);
+      if(role==='staff')assert.notEqual(content,initial);
+      else assert.equal(content,initial);
+    }
     assert.deepEqual(errors,[]);
     checks++;console.log('PASS',engine,'process reverse and studio emphasis, reduced motion enabled',width,height);
     await ctx.close();
