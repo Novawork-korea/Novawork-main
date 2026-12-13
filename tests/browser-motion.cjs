@@ -58,9 +58,12 @@ async function settleScroll(page) {
     const paths=await logo.evaluateAll(nodes=>nodes.map(p=>p.getAttribute('d')));
     const platform=page.locator('#platform');
     const workspace=platform.locator('.console');
+    const connection=page.locator('#connection');
     const heading='#platform .pf-title[data-reveal]';
     const business='#business .intro[data-reveal]';
-    assert.equal(await page.locator(business+':not(.revealed)').count(),1,'offscreen business heading waits for entry');
+    // The business heading can already be in the first viewport on a tall
+    // screen. The detailed workspace now follows the full-width workflow.
+    assert.equal(await page.locator(heading+':not(.revealed)').count(),1,'offscreen workspace heading waits for entry');
     const top=el=>el.evaluate(node=>node.getBoundingClientRect().top);
     const center=async el=>{
       await el.evaluate(node=>node.scrollIntoView({block:'center',behavior:'instant'}));
@@ -75,7 +78,7 @@ async function settleScroll(page) {
       const shift=(before-await top(el))*Math.sign(delta);
       assert(shift>Math.abs(delta)*.6,'visible section must move with native scroll, shift='+shift);
     };
-    for(const node of [page.locator('.hero'),platform,workspace]){
+    for(const node of [page.locator('.hero'),page.locator('#business'),connection,platform,workspace]){
       assert(!['fixed','sticky'].includes(await node.evaluate(el=>getComputedStyle(el).position)),
         'no pin on homepage at '+width+'×'+height);
     }
@@ -112,16 +115,18 @@ async function settleScroll(page) {
           Number(style.opacity)>.99&&style.visibility==='visible';
       },selector,{timeout:5000});
     };
-    await page.locator('.hero a[href="#platform"]').first().click();
-    await page.waitForURL(origin+'/index.html#platform');
-    await readable(heading);
-    await settleScroll(page);
-    assert(await top(platform)<height,'fragment must bring the platform into view');
-    await page.evaluate(()=>scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));
-    await center(page.locator(business));
+    await page.locator('.hero a[href="#business"]').first().click();
+    await page.waitForURL(origin+'/index.html#business');
     await readable(business);
+    await settleScroll(page);
+    assert(await top(page.locator('#business'))<height,'fragment must bring the three business areas into view');
+    assert(await top(page.locator('#business'))<await top(connection)&&await top(connection)<await top(platform),
+      'business areas precede the workflow and then the detailed workspace');
+    await page.evaluate(()=>scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));
     await center(page.locator(heading));
     await readable(heading);
+    await center(page.locator(business));
+    await readable(business);
     assert.equal(await page.locator(business+'.revealed').count(),1,'revealed content stays available on reverse scroll');
     checks++;console.log('PASS',engine,'native smooth anchor / reveal / fast forward and back',width,height);
 
@@ -209,6 +214,44 @@ async function settleScroll(page) {
       checks++;console.log('PASS',engine,'successive disclosures on entry',selector);
     };
     if(desktopTour||mobileTour){
+      // The workflow runs independently of the detailed workspace below it.
+      // Navigate afresh so earlier scroll fixtures cannot advance either tour.
+      const workflow=connection.locator('#workflow');
+      const stage=workflow.locator('.scene');
+      const steps=workflow.locator('.sequence button');
+      const caption=connection.locator('#caption');
+      await page.goto(origin+'/index.html?workflow');
+      assert.equal(await steps.count(),4);
+      assert.equal(await workflow.getAttribute('data-scene'),'0');
+      await center(stage);
+      const initialY=await page.evaluate(()=>scrollY);
+      const captions=[];
+      for(const step of [0,1,2,3]){
+        await page.waitForFunction(i=>document.querySelector('#connection #workflow').dataset.scene===String(i),
+          step,{timeout:6000});
+        assert(await stage.isVisible());
+        assert.equal(await steps.nth(step).getAttribute('aria-pressed'),'true');
+        assert.equal(await workflow.locator('.sequence button[aria-pressed="true"]').count(),1);
+        assert(await caption.isVisible());
+        captions.push((await caption.innerText()).trim());
+      }
+      assert(captions.every(Boolean)&&new Set(captions).size===4,'each step explains its result');
+      assert.equal(await page.evaluate(()=>scrollY),initialY,'workflow must not move the viewport');
+      assert(!await workflow.evaluate(el=>el.contains(document.activeElement)),'workflow must not take focus');
+      checks++;console.log('PASS',engine,'workflow progresses from comparison to recorded decision');
+      await page.goto(origin+'/index.html?workflow-manual');
+      await center(stage);
+      await steps.nth(2).click();
+      await center(stage);
+      assert.equal(await workflow.getAttribute('data-scene'),'2');
+      assert.equal((await caption.innerText()).trim(),captions[2]);
+      await page.waitForTimeout(3500); // Longer than a full automatic step, with the scene still visible.
+      assert.equal(await workflow.getAttribute('data-scene'),'2','manual selection stops automatic advance');
+      assert.equal(await steps.nth(2).getAttribute('aria-pressed'),'true');
+      await steps.first().click();
+      assert.equal(await workflow.getAttribute('data-scene'),'0');
+      assert.equal((await caption.innerText()).trim(),captions[0]);
+      checks++;console.log('PASS',engine,'manual workflow takeover and backward selection');
       await page.goto(origin+'/index.html');
       const report=platform.locator('#my-work .highlight');
       const waitState=state=>page.waitForFunction(state=>

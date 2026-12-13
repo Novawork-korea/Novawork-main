@@ -7,10 +7,25 @@
   padding-block: clamp(50px, 6.4vw, 100px);
 }
 #process .eyebrow { grid-column: 1 / -1; margin-bottom: 18px; }
+#process h1 { font-size: clamp(34px,4.65vw,72px); }
 #process .sublead p { margin: 0; max-width: 32em; }
+#process .eyebrow, .faq-topic .eyebrow, .faq-page .sublead .eyebrow { color: var(--copper); }
 #milestones { counter-reset: step; }
 #milestones details { counter-increment: step; }
-#milestones summary { gap: 18px; }
+#milestones details:first-child, .faq-topic details:first-child { border-color: var(--ink); }
+#milestones summary {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto auto;
+  gap: clamp(10px,1.4vw,24px);
+  line-height: 1.4;
+}
+#milestones .output-name {
+  color: var(--text);
+  font-size: clamp(14px,1.14vw,18px);
+  font-weight: 500;
+  letter-spacing: -.03em;
+}
+#milestones .showing[open] .output-name { color: var(--copper); }
 #milestones summary::before, .timeline .cap b {
   font: 500 13px/1.4 ui-monospace, monospace;
   letter-spacing: .02em;
@@ -22,6 +37,9 @@
 #milestones summary::before { content: counter(step, decimal-leading-zero); }
 #milestones details > div { animation-duration: .24s; }
 #milestones p { max-width: 32em; }
+.timeline, .timeline > * { min-width: 0; }
+.process-page .sp-faq { padding-top: clamp(54px,6vw,96px); border-top: var(--border); }
+.process-page .sp-faq .sp-faq-list details:first-child { border-top-color: var(--ink); }
 
 .timeline #paper {
   background: none;
@@ -32,15 +50,15 @@
 .timeline .panel {
   --gutter: clamp(17px, 3.2vw, 48px);
   padding: 0 var(--gutter) var(--gutter);
-  border: var(--border);
-  border-radius: 9px;
+  border: 0;
+  border-radius: 2px;
   box-shadow: none;
   font-size: clamp(14px, 1.15vw, 18px);
   line-height: 1.55;
   font-variant-numeric: tabular-nums;
   letter-spacing: -.025em;
 }
-.timeline .panel.appear { animation: sheet-in .4s cubic-bezier(.2,.78,.26,1) both; }
+.timeline .panel.appear { animation: document-in .55s cubic-bezier(.2,.78,.26,1) both; }
 .timeline.linked .panel .record {
   animation: sheet-in .44s .09s cubic-bezier(.2,.78,.26,1) both;
 }
@@ -62,7 +80,7 @@
   font-size: 13px;
   font-weight: 500;
 }
-.timeline .cap b { display: flex; gap: 10px; align-items: center; color: var(--ink); }
+.timeline .cap b { display: flex; gap: 10px; align-items: center; color: var(--copper); }
 .timeline .cap b::before { content: ""; width: 7px; height: 7px; background: var(--accent); }
 .timeline .panel h3 {
   font-size: clamp(21px, 2.05vw, 32px);
@@ -183,7 +201,23 @@
   from { opacity: .15; transform: translateY(18px); }
   to { opacity: 1; transform: none; }
 }
+@keyframes document-in {
+  from { opacity: .25; transform: translateX(4%); }
+  to { opacity: 1; transform: none; }
+}
 @keyframes rule-in { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+/* A single FAQ sequence keeps the reader's place across topic boundaries. */
+.faq-topic {
+  display: grid;
+  grid-template-columns: minmax(0,32%) minmax(0,1fr);
+  gap: 7%;
+}
+.faq-topic + .faq-topic { margin-top: clamp(48px,6.2vw,100px); }
+.faq-topic h2 { font-size: clamp(25px,2.5vw,40px); text-wrap: balance; }
+.faq-topic .eyebrow { margin-bottom: 16px; }
+.faq-topic summary { line-height: 1.5; }
+.faq-topic p { text-wrap: pretty; }
 /* A short screen cannot fit the sticky example next to the list. */
 @media (max-height: 600px) {
   #process .timeline { grid-template-columns: 1fr; }
@@ -193,11 +227,23 @@
 @media (max-width: 960px) {
   #process .sublead { grid-template-columns: 1fr 1fr; column-gap: 32px; }
   .timeline .panel { --gutter: 18px; }
+  .faq-topic { grid-template-columns: minmax(0,1fr); gap: 22px; }
+  #milestones summary { font-size: 20px; }
+  .process-page .sp-faq { row-gap: 30px; }
+}
+@media (min-width:681px) and (max-width:760px), (max-width:359px) {
+  #milestones summary { grid-template-columns: auto minmax(0,1fr) auto; row-gap: 3px; }
+  #milestones .output-name { grid-column: 2; }
+  #milestones summary i { grid-column: 3; grid-row: 1 / 3; }
 }
 @media (max-width: 680px) {
   #process .sublead { display: block; padding-block: 44px 32px; }
+  #process h1 { font-size: clamp(34px,9.4vw,50px); }
   #process .sublead p { margin-top: 17px; }
-  #milestones summary { padding-block: 20px; gap: 14px; }
+  #milestones summary { padding-block: 20px; column-gap: 10px; }
+  #milestones details > div > h3 { font-size: 19px; }
   .timeline .cap { padding-block: 1em; }
   .timeline .panel h3 { margin-block: .95em; }
+  .faq-topic .eyebrow { margin-bottom: 10px; }
+  .faq-topic summary { padding-block: 20px; }
 }

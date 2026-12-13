@@ -55,3 +55,102 @@
   .secondary .sublead .actions { gap: 8px 18px; }
   .scope-list article p { grid-column: 1 / -1; }
 }
+
+/* Capability pages: the description and its illustrated workflow share a baseline. */
+.capability-page .sublead {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 48px 7%;
+  padding-block: clamp(62px, 7.8vw, 124px);
+}
+.capability-page .sublead h1 {
+  font-size: clamp(40px, 4.25vw, 68px);
+  line-height: 1.23;
+}
+.capability-page .sublead p { max-width: 31em; color: #4d545e; }
+.capability-flow { border-top: 1.5px solid var(--ink); }
+.capability-flow figcaption {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--copper);
+  padding-block: 19px 21px;
+}
+.capability-flow ol { list-style: none; }
+.capability-flow li { position: relative; padding: 0 0 28px 29px; }
+.capability-flow li:last-child { padding-bottom: 0; }
+.capability-flow span { display: block; font-size: 14px; color: var(--text); line-height: 1.5; }
+.capability-flow strong {
+  display: block;
+  margin-top: 5px;
+  font-size: clamp(19px, 1.56vw, 25px);
+  line-height: 1.43;
+  letter-spacing: -.045em;
+  font-weight: 620;
+}
+.capability-flow li::before, .capability-flow li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 10px;
+  left: 5px;
+  background: var(--accent);
+}
+.capability-flow li::before {
+  width: 9px;
+  height: 9px;
+  margin: -4px 0 0 -4px;
+  border-radius: 50%;
+}
+.capability-flow li:not(:last-child)::after {
+  height: 100%;
+  width: 1px;
+  transform-origin: top;
+}
+.capability-flow.revealed li:not(:last-child)::after {
+  animation: capability-connect .55s cubic-bezier(.2,.72,.22,1) .24s backwards;
+}
+.capability-flow.revealed li:nth-child(2)::after { animation-delay: .78s; }
+.capability-flow.revealed li :is(span,strong) {
+  animation: detail-enter .52s cubic-bezier(.2,.72,.22,1) backwards;
+}
+.capability-flow.revealed li:nth-child(2) :is(span,strong) { animation-delay: .4s; }
+.capability-flow.revealed li:nth-child(3) :is(span,strong) { animation-delay: .94s; }
+@keyframes capability-connect { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.capability-page .scope-list h3 { letter-spacing: -.05em; }
+.capability-page .scope-list h2 { letter-spacing: -.06em; }
+
+/* Consultation: native fields, no extra steps or prefilled visitor data. */
+.contact-page .contactLayout { padding-block: clamp(54px, 6.8vw, 108px) clamp(68px, 8vw, 126px); }
+.contact-page .contactLayout h1 { font-size: clamp(35px, 4.38vw, 68px); text-wrap: balance; }
+.contact-page #contact-intro { max-width: 23em; color: #4d545e; text-wrap: pretty; }
+.contact-page .contact-form { border-top: 1.5px solid var(--ink); padding-top: 25px; }
+.contact-page .contact-form :is(input:not([type=checkbox]),select,textarea) {
+  border-radius: 3px;
+  transition: border-color .18s ease;
+}
+.contact-page .contact-form :is(input,textarea)::placeholder { color: var(--text); opacity: 1; }
+.contact-page .contact-form :is(input,textarea,select):focus { border-color: var(--copper); }
+.contact-page .form-submit { width: 100%; }
+.contact-page .contactLinks .link { min-height: 44px; }
+.contact-page .form-field > label:not(.consent-label) { line-height: 1.5; }
+@media (max-width: 960px) {
+  .capability-page .sublead { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 40px 5%; }
+  .capability-page .sublead h1 { font-size: clamp(33px, 4.2vw, 40px); }
+  .contact-page #contact-intro { max-width: 36em; }
+  .contact-page .contactLinks { margin: 14px 0 31px; }
+}
+@media (max-width: 760px) {
+  .capability-page .sublead { grid-template-columns: minmax(0,1fr); padding-block: 48px; }
+  .capability-page .sublead h1 { font-size: clamp(30px, 8.3vw, 45px); }
+  .capability-page .sublead .actions { margin-top: 25px; gap: 12px 22px; }
+  .capability-page .sublead .actions a { font-size: 15px; }
+  .capability-page .sublead .actions .btn { padding-inline: 18px; }
+  .capability-flow li { padding: 0 0 22px 25px; }
+  .capability-flow strong { font-size: 19px; }
+  .contact-page .contactLayout { padding-block: 45px 65px; }
+  .contact-page #contact-intro { margin-top: 16px; }
+  .contact-page .contact-form { padding-top: 20px; }
+  .contact-page .contactLayout .eyebrow, .capability-page .sublead .eyebrow { margin-bottom: 17px; }
+  .contact-page .contact-form .field-row { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .contact-page .contact-form #contact-service { font-size: 16px; }
+}

@@ -1,5 +1,10 @@
 # NOVAWORK website
 
+## Enterprise renewal (2026-12-13)
+- The first action opens #business. Keep three native disclosures with two intake topics each. #connection is the quantity comparison walkthrough; it is an example, separate from #platform's manually operable report.
+- The workflow and deliverables use nwTour for one visible pass, with direct stage selection taking priority. A dedicated pause only controls the quantity demo. No link, form, or visitor-supplied text is part of the tour.
+- The primary navigation points to #business, #connection, services.html, and about.html. Keep old inbound links, the form topic allowlist and the 17 original logo paths intact.
+
 ## Digital workplace site (2026-12-13; supersedes presentation notes below)
 
 - No public portfolio. All old portfolio deep links resolve to the business section
