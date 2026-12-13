@@ -30,7 +30,7 @@
   const stop = !specificStep && window.nwTour?.(timeline, steps.slice(1).map(step => ({
     target: step.querySelector('summary'),
     ratio: .6,
-    delay: 2200,
+    delay: 2800,
     run() {
       paper.setAttribute('aria-live', 'off');
       auto.add(step);

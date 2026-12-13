@@ -1,4 +1,4 @@
-/* Native scrolling draws the routes. A visible report sends a pulse along them. */
+/* Native scrolling draws the routes. A visible request sends a pulse along them. */
 (() => {
   'use strict';
   const diagram = document.querySelector('#architecture .netCanvas');
@@ -69,6 +69,37 @@
       frame(1390, () => decide(2))
     ]);
   }
+  // Keep all three examples in the document and readable without scripts.
+  // A selection only highlights a stage; it never changes real permissions.
+  for (const track of document.querySelectorAll('#operations .policy-track')) {
+    const steps = [...track.querySelectorAll('.policy-step')];
+    const controls = steps.map((step, index) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.setAttribute('aria-pressed', 'false');
+      button.append(step.querySelector('span'), step.querySelector('b'));
+      step.prepend(button);
+      button.addEventListener('click', () => select(index));
+      return button;
+    });
+    function select(index) {
+      if (controls[index].getAttribute('aria-pressed') === 'true') return;
+      steps.forEach((step, i) => {
+        step.classList.toggle('active', i <= index);
+        controls[i].setAttribute('aria-pressed', String(i === index));
+      });
+      const label = controls[index].querySelector('b');
+      const vertical = matchMedia('(max-width:680px)').matches;
+      label.animate?.([
+        {opacity:.4, transform:vertical ? 'translateY(-13px)' : 'translateX(-19px)'},
+        {opacity:1, transform:'none'}
+      ], {duration:520, easing:'cubic-bezier(.22,.75,.24,1)'});
+    }
+    window.nwTour?.(track, steps.map((step, i) => ({
+      target:step, ratio:.6, delay:i ? 2400 : 220, run:() => select(i)
+    })), {skipPast:true});
+  }
+
   let raf = 0;
   function draw() {
     raf = 0;

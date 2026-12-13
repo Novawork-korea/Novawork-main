@@ -138,18 +138,66 @@
     {target:one('#our-work .highlight'), delay:1880, run:() => select(views[2])}
   ], {afterScroll:true});
 
-  const ledger = document.querySelector('.ledger');
-  if (ledger) {
-    const sweep = (selector, delay, className) => ({
-      target:ledger, ratio:.55, delay,
-      run:() => ledger.querySelectorAll(selector).forEach(node => node.classList.add(className))
-    });
-    if (window.nwTour && window.IntersectionObserver) ledger.classList.add('comparing');
-    window.nwTour?.(ledger, [
-      sweep('tbody td:nth-child(2)', 180, 'checked'),
-      sweep('tbody td:nth-child(3)', 320, 'checked'),
-      sweep('.exception', 360, 'matched'),
-      sweep('.dispatch', 540, 'assigned')
-    ]);
+  // The public demo is entirely local. Nothing is sent to the consultation form.
+  const flow = document.querySelector('#workflow');
+  if (!flow) return;
+  const buttons = Array.from(flow.querySelectorAll('.sequence button'));
+  const scenes = Array.from(flow.querySelectorAll('.ship-panel'));
+  const pause = flow.querySelector('#pause');
+  const frame = flow.querySelector('.scene');
+  const captions = ["ERP에는 240개, 물류센터에는 236개로 기록돼 있습니다. 같은 품목의 출고 수량이 4개 다릅니다.", "수량이 일치하는 항목은 제외합니다. 차이가 난 NW-022의 확인 요청만 물류팀 담당자에게 보냅니다.", "물류팀이 누락된 출고 기록 4개를 확인하고 수정 사유를 남깁니다. 팀장은 변경 전후의 수량을 보고 승인합니다.", "팀 현황에는 처리 완료로 표시합니다. 문서에는 수량이 바뀐 이유와 승인 기록을 함께 남깁니다."];
+  const canPlay = !!(window.nwTour && window.IntersectionObserver);
+  let playing = false, current = 0, stop = () => {};
+  function show(i) {
+    current = i;
+    flow.dataset.scene = i;
+    scenes.forEach((node,j)=>node.setAttribute('aria-hidden',String(i!==j)));
+    buttons.forEach((button,j)=>button.setAttribute('aria-pressed',String(i===j)));
+    flow.querySelector('#caption').textContent = captions[i];
+    scenes[0].classList.toggle('routed', i===0);
+    if (i===3) {playing=false;pause.hidden=true;}
   }
+  function play() {
+    stop();
+    playing=true;
+    pause.hidden=false;
+    pause.textContent='일시 정지 Ⅱ';
+    const steps=[];
+    if (current===0 && !scenes[0].classList.contains('routed')) {
+      steps.push({target:frame,ratio:.45,delay:110,run:()=>show(0)});
+    }
+    for (let i=current+1; i<4; i++) {
+      steps.push({target:frame,ratio:.45,delay:i===3?3000:2800,run:()=>show(i)});
+    }
+    stop=window.nwTour(frame,steps);
+  }
+  function halt() {
+    stop();playing=false;
+    pause.textContent='이어서 보기 ▷';
+    pause.hidden=!canPlay || current===3;
+  }
+  flow.querySelector('.sequence').hidden=false;
+  buttons.forEach((button,i)=>{
+    button.addEventListener('focus',()=>{if(playing)halt()});
+    button.addEventListener('click',()=>{show(i);halt()});
+  });
+  pause.addEventListener('click',()=>{if(playing)halt();else play()});
+  if(canPlay)play();else show(0);
+
+  const steps = document.querySelector('.phase-select');
+  const output = document.querySelector('#approach .output');
+  if (!steps || !output) return;
+  steps.hidden=false;
+  const phases=Array.from(steps.querySelectorAll('button'));
+  function choose(button){
+    phases.forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
+    output.querySelector('b').textContent=button.querySelector('span').textContent;
+    output.querySelector('p').textContent=button.dataset.description;
+    output.animate?.([{opacity:.2,transform:'translateY(14px)'},{opacity:1,transform:'none'}],
+      {duration:400,easing:'cubic-bezier(.18,.78,.23,1)'});
+  }
+  phases.forEach(b=>b.addEventListener('click',()=>choose(b)));
+  window.nwTour?.(steps,phases.slice(1).map(button=>({
+    target: output,ratio:.65,delay:2800,run:()=>choose(button)
+  })));
 })();

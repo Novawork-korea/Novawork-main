@@ -11,7 +11,8 @@
   align-items:center;
   height:clamp(366px,31vw,480px);
   margin-top:clamp(30px,3.2vw,54px);
-  background:radial-gradient(circle,#39404a 0.7px,transparent 1px) center/22px 22px;
+  background:linear-gradient(90deg,#8d9eb20b 1px,transparent 1px) center/4.167% 100%,
+             linear-gradient(#8d9eb20b 1px,transparent 1px) center/100% 12.5%;
 }
 .netCanvas .rail { stroke-width:1.5px; stroke:#454e59 }
 .netCanvas .trunk { stroke-width:2.5px; stroke:#ed895c }
@@ -55,10 +56,9 @@
   grid-area:1 / 3 / -1 / 4;
   padding:clamp(17px,2.15vw,34px);
   border:1px solid var(--line);
-  border-radius:10px;
+  border-radius:4px;
   background:white;
   color:var(--ink);
-  box-shadow:0 16px 40px #0003;
 }
 .netCanvas > .report {
   opacity:1;
@@ -77,12 +77,6 @@
 .decision button:last-child[aria-pressed=true] { background:#147154 }
 .decision button:focus-visible { z-index:1; outline-offset:1px }
 .decision-summary { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
-#about .principles { gap:clamp(24px,4vw,74px); margin-block:clamp(30px,3vw,54px) }
-#about .principles h3 { font-size:clamp(21px,1.82vw,28px); letter-spacing:-.05em }
-@media (max-width:960px) {
-  #about .principles { grid-template-columns:1fr }
-  #about .principles > div { display:grid; grid-template-columns:32% 1fr; gap:20px; padding-top:24px }
-}
 @media (max-width:819px) {
   #architecture .netCanvas {
     grid-template-columns:45.83% 1fr 45.83%;
@@ -102,8 +96,72 @@
   .decision { margin-top:16px }
   .decision button { font-size:15px }
 }
-@media (max-width:680px) {
-  #about .principles > div { display:block }
-  #about .sublead h1 { font-size:clamp(26px,8.7vw,50px) }
+
+/* The mark is static on this page; only the diagram and policy timelines move. */
+#about .sublead {
+  display:grid;
+  grid-template-columns:minmax(0, 1fr) 32%;
+  align-items:center;
+  gap:8%;
+  padding-block:clamp(70px,7vw,120px);
+}
+#about .sublead h1 { font-size:min(4.55vw,72px); line-height:1.22 }
+#about .sublead p { margin-top:26px; max-width:31em }
+#about .sp-brand-logo { width:100%; max-width:420px; justify-self:end }
+#about .eyebrow { color:var(--copper) }
+#about .night .eyebrow { color:#ffac89 }
+#architecture .archHeader h2 { font-size:clamp(28px,3.3vw,52px) }
+#operations { background:white }
+.policy-intro { display:grid; grid-template-columns:53% 1fr; gap:0 6%; align-items:end; margin-bottom:clamp(40px,5vw,80px) }
+.policy-intro .eyebrow { grid-column:1/-1 }
+.policy-intro h2 { font-size:clamp(29px,3.55vw,57px); line-height:1.29 }
+.policy-intro p { color:#48515d }
+.policy,.policy-end { display:grid; gap:3%; grid-template-columns:18% minmax(0,1fr); padding:clamp(34px,4vw,66px) 0; border-top:1px solid var(--line) }
+.policy:first-of-type { border-color:var(--ink) }
+.policy-head span,.policy-step span { display:block; font-weight:600; font-size:14px; line-height:1.6; color:var(--text) }
+.policy-head span { color:var(--copper) }
+.policy h3,.policy-end h3 { font-size:clamp(22px,1.85vw,30px); letter-spacing:-.05em }
+.policy h3 { margin-top:12px }
+.policy-track { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); min-width:0 }
+.policy-step { position:relative; padding-right:10% }
+.policy-step:last-child { padding-right:0 }
+.policy-step p { line-height:1.7; font-size:clamp(15px,1.12vw,18px); margin-top:13px; color:#525b66 }
+.policy-step b { display:block; font-size:clamp(19px,1.6vw,26px); line-height:1.3; letter-spacing:-.048em; margin-top:26px }
+.policy-step > button { display:block; width:100%; min-height:44px }
+.policy-step > button:hover b,.policy-step > button[aria-pressed=true] b { color:var(--copper) }
+.policy-step::before,.policy-step::after { content:''; position:absolute; left:0; top:34px; width:100%; height:2px; background:var(--line); pointer-events:none }
+.policy-step::after { background:var(--accent); transform:scaleX(0); transform-origin:left; transition:transform .72s cubic-bezier(.22,.75,.24,1) }
+.policy-step.active::after { transform:scaleX(1) }
+.policy-step.active span { color:var(--copper) }
+.policy-end { grid-template-columns:1fr auto; align-items:center; padding-bottom:0 }
+.policy-end p { margin-top:14px; max-width:37em }
+.policy-end .link { justify-self:start }
+
+@media(max-width:960px) {
+  #about .sublead { grid-template-columns:minmax(0, 1fr) 30%; gap:6% }
+  #about .sublead h1 { font-size:5.22vw }
+  #about .sublead p { margin-top:20px }
+  .policy-intro { display:block }
+  .policy-intro p { margin-top:18px; max-width:34em }
+  .policy { display:block }
+  .policy-head { margin-bottom:25px }
+  .policy h3 { margin-top:6px }
+  .policy-end { gap:44px }
+}
+@media(max-width:680px) {
+  #about .sublead { display:block; padding-block:48px }
+  #about .sublead h1 { font-size:clamp(27px,8.55vw,50px) }
+  #about .sp-brand-logo { width:min(71%,280px); margin:38px auto 0 }
   #architecture .eyebrow { font-size:13px }
+  #architecture .archHeader h2,.policy-intro h2 { font-size:clamp(24px,7.18vw,40px); line-height:1.32 }
+  .policy-track { display:block }
+  .policy-step,.policy-step:last-child { padding:0 0 22px 22px }
+  .policy-step:last-child { padding-bottom:0 }
+  .policy-step::before,.policy-step::after { height:100%; width:2px; top:0 }
+  .policy-step::after { transform:scaleY(0); transform-origin:top }
+  .policy-step.active::after { transform:scaleY(1) }
+  .policy-step b { margin-top:3px; font-size:20px }
+  .policy-step p { margin-top:6px }
+  .policy-end { display:block }
+  .policy-end .link { margin-top:20px }
 }
