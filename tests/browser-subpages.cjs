@@ -41,16 +41,23 @@ async function isolatedContext(options={}) {
         const page=await context.newPage();
         const errors=[];page.on('pageerror',e=>errors.push(e.message));
         for(const name of pages) {
+          console.log('CHECK',engine,name,width+'x'+height);
           await page.goto(origin+'/'+name+'.html');
           await page.locator('h1').waitFor({state:'visible'});
           assert.equal(await page.locator('h1').count(),1);
           // Check final readable text, not a panel midway through its entrance.
-          await page.evaluate(async()=>{
-            await document.fonts.ready;
+          // An unrendered disclosure can own an animation whose finished
+          // promise never resolves. Wait for painted elements, with a hard
+          // deadline so a stuck visible transition fails the specific check.
+          await page.waitForFunction(()=>{
+            if(document.fonts.status!=='loaded')return false;
             const visible=document.querySelectorAll('#paper .panel,main [data-reveal].revealed');
-            await Promise.allSettled([...visible].flatMap(el=>el.getAnimations({subtree:true}))
-              .filter(a=>Number.isFinite(a.effect.getComputedTiming().endTime)).map(a=>a.finished));
-          });
+            return [...visible].every(el=>el.getAnimations({subtree:true}).every(a=>{
+              const target=a.effect?.target;
+              if(!target?.getClientRects?.().length||!Number.isFinite(a.effect.getComputedTiming().endTime))return true;
+              return a.playState==='finished'||a.playState==='idle';
+            }));
+          },null,{timeout:8000});
           const layout=await page.evaluate(()=>{
             const d=document,w=window;
             const outside=[...d.querySelectorAll('main *')].filter(el=>{
