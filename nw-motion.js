@@ -92,26 +92,43 @@
     // the reader. The offers revert to one-at-a-time on a manual selection.
     for (const list of all('#business #services, .sp-faq-list')) {
       const rows = Array.from(list.querySelectorAll('details'));
-      if (rows.some(row => row.open)) continue;
       const offers = list.id === 'services';
+      const opening = new WeakMap();
       if (offers) {
         list.addEventListener('click', event => {
           const picked = event.target.closest('summary')?.parentElement;
-          if (!picked || picked.open) return;
+          if (!picked) return;
+          // A tap can land while the answer the reader aimed for is opening.
+          // Let the first tap finish the reveal, rather than hiding its links.
+          if (picked.open) {
+            const animation = opening.get(picked);
+            if (animation?.playState === 'running' && event.detail) {
+              event.preventDefault();
+              animation.finish();
+            }
+            return;
+          }
+          if (!rows.some(row => !row.hasAttribute('name'))) return;
+          // Return to native grouping after a partial or complete tour.
+          event.preventDefault();
           for (const row of rows) if (row !== picked) row.open = false;
+          rows.forEach(row => row.setAttribute('name', 'offers'));
+          picked.open = true;
         });
       }
+      if (rows.some(row => row.open)) continue;
       window.nwTour(list, rows.map((row, index) => ({
         target: row.querySelector('summary'), ratio: .85,
-        delay: index ? 1650 : 780,
+        delay: index ? 1650 : (offers ? 1200 : 780),
         run() {
           if (offers) row.removeAttribute('name');
           row.open = true;
           const content = row.lastElementChild;
-          content.animate?.([
+          const animation = content.animate?.([
             {height:'0px', paddingBottom:'0px', overflow:'hidden'},
             {height:content.offsetHeight + 'px', paddingBottom:getComputedStyle(content).paddingBottom, overflow:'hidden'}
           ], {duration:410, easing:'cubic-bezier(.22,.74,.24,1)'});
+          if (offers) opening.set(row, animation);
         }
       })), {skipPast:true});
     }
