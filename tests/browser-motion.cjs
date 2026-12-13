@@ -92,6 +92,10 @@ async function settleScroll(page) {
     await page.reload();
     if(nativeReloadRestores){
       await page.waitForFunction(y=>Math.abs(scrollY-y)<4,restoreBefore.y,{timeout:5000});
+      // A restored scroll offset can be reported before the browser has
+      // committed the frame. It must stay restored before the next wheel.
+      await settleScroll(page);
+      assert(Math.abs(await page.evaluate(()=>scrollY)-restoreBefore.y)<4,'restored position changed before wheel');
     }else{
       console.log('LIMIT',engine,width,height,'native reload unsupported by static control; checking height and wheel response');
       await center(workspace);
@@ -207,7 +211,13 @@ async function settleScroll(page) {
     const revealRows=async selector=>{
       const rows=page.locator(selector+' details');
       for(const i of [0,1]){
-        await center(rows.nth(i).locator('summary'));
+        const summary=rows.nth(i).locator('summary');
+        await center(summary);
+        const visible=await summary.evaluate(el=>{
+          const rect=el.getBoundingClientRect();
+          return (Math.min(innerHeight,rect.bottom)-Math.max(document.querySelector('.site-header').getBoundingClientRect().bottom,rect.top))/rect.height;
+        });
+        assert(visible>=.85,engine+' '+selector+' summary '+i+' outside reading area: '+visible);
         await rows.nth(i).locator('p').waitFor({state:'visible',timeout:5000});
       }
       assert(await rows.first().locator('p').isVisible(),'earlier text stays readable');
@@ -308,7 +318,12 @@ async function settleScroll(page) {
       assert(await page.locator(activePaper).isVisible());
       assert.equal(await page.locator(activePaper+' .record').count(),3);
     }
-    if(mobileTour)await revealRows('.sp-faq-list');
+    if(mobileTour){
+      // Let focus placement and the native disclosure toggle complete before
+      // scrolling away to the questions. These are separate user actions.
+      await settleScroll(page);
+      await revealRows('.sp-faq-list');
+    }
     await page.goto(origin+'/about.html');
     assert.deepEqual(await page.locator('.sp-brand-logo path').evaluateAll(nodes=>nodes.map(p=>p.getAttribute('d'))),paths);
     assert.equal(await page.locator('[data-nw-logo-intro]').count(),0);
