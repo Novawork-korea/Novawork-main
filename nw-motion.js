@@ -11,9 +11,10 @@
         container.contains(document.activeElement)) return () => {};
     const header = document.querySelector('.site-header');
     const remaining = new Set(frames);
+    const singleStage = frames.every(frame => frame.target === container);
     const listeners = new AbortController();
     const {signal} = listeners;
-    let current, timer, deadline, hidden = false;
+    let current, timer, deadline, settled, hidden = false;
     let waitingForScroll = afterScroll && scrollY <= 0;
     const observer = new IntersectionObserver(sync, {
       rootMargin: '-' + (header?.offsetHeight || 0) + 'px 0px 0px',
@@ -48,6 +49,9 @@
         remaining.delete(next);
         next.run();
         if (!remaining.size) stop();
+        // Consecutive steps on a single stage do not change its layout.
+        // Schedule the next step now; no extra paint or visibility event is needed.
+        else if (singleStage) sync();
         else requestAnimationFrame(sync);
       }, next.delay);
     }
@@ -56,6 +60,7 @@
       observer.disconnect();
       menu.disconnect();
       clearTimeout(timer);
+      clearTimeout(settled);
     }
     for (const type of ['click', 'focusin', 'keydown', 'pointerdown']) {
       container.addEventListener(type, event => {
@@ -68,6 +73,16 @@
     window.addEventListener('pagehide', () => { hidden = true; sync(); }, {signal});
     window.addEventListener('pageshow', () => { hidden = false; sync(); }, {signal});
     window.addEventListener('resize', sync, {signal});
+    // A fast jump can finish between intersection samples. Recheck after
+    // settling, without reading layout or altering scroll during the gesture.
+    if (singleStage) {
+      const onSettle = () => {
+        clearTimeout(settled);
+        settled = setTimeout(sync, 120);
+      };
+      window.addEventListener('scroll', onSettle, {passive:true, signal});
+      window.addEventListener('pageshow', onSettle, {signal});
+    }
     if (waitingForScroll) window.addEventListener('scroll', () => {
       waitingForScroll = false;
       sync();

@@ -161,7 +161,7 @@
     stop();
     playing=true;
     pause.hidden=false;
-    pause.textContent='일시 정지 Ⅱ';
+    pause.textContent='일시 정지';
     const steps=[];
     if (current===0 && !scenes[0].classList.contains('routed')) {
       steps.push({target:frame,ratio:.45,delay:110,run:()=>show(0)});
@@ -173,7 +173,7 @@
   }
   function halt() {
     stop();playing=false;
-    pause.textContent='이어서 보기 ▷';
+    pause.textContent='이어서 보기';
     pause.hidden=!canPlay || current===3;
   }
   flow.querySelector('.sequence').hidden=false;
