@@ -79,7 +79,7 @@
       version = 2;
       revisionReady = false;
       history.replaceChildren(...originalLog);
-      paint('draft','담당자 · 나　→　검토자 · 팀장');
+      paint('draft','작성: 나　검토: 팀장');
     } else if (state === 'pending') {
       history.querySelector('[data-record]')?.remove();
       paint(revisionReady ? 'returned' : 'draft', revisionReady
@@ -91,7 +91,7 @@
         record('수정본 저장','담당자 · 재고 차이 사유 추가');
         revisionReady = true;
       }
-      record(resubmit ? '검토 재요청' : '검토 요청','담당자 → 팀장');
+      record(resubmit ? '검토 재요청' : '검토 요청','팀장에게 전달');
       paint('pending', '팀장 화면 · 버전 ' + version + ' 검토');
     }
   }
@@ -114,7 +114,7 @@
     });
   }
   review.hidden = one('.approval').hidden = false;
-  paint('draft','담당자 · 나　→　검토자 · 팀장');
+  paint('draft','작성: 나　검토: 팀장');
 
   // Reuse the state machine. Automatic decisions never focus hidden controls
   // or generate synthetic clicks (including analytics events).
@@ -161,7 +161,7 @@
     stop();
     playing=true;
     pause.hidden=false;
-    pause.textContent='일시 정지 Ⅱ';
+    pause.textContent='일시 정지';
     const steps=[];
     if (current===0 && !scenes[0].classList.contains('routed')) {
       steps.push({target:frame,ratio:.45,delay:110,run:()=>show(0)});
@@ -173,7 +173,7 @@
   }
   function halt() {
     stop();playing=false;
-    pause.textContent='이어서 보기 ▷';
+    pause.textContent='이어서 보기';
     pause.hidden=!canPlay || current===3;
   }
   flow.querySelector('.sequence').hidden=false;

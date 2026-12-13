@@ -4,6 +4,15 @@
 (function () {
   'use strict';
 
+  // A fast jump can end between two intersection samples. Read geometry
+  // once after scrolling settles, with one shared passive listener.
+  const tours = new Set();
+  let scrollEnd;
+  function afterMovement() {
+    clearTimeout(scrollEnd);
+    scrollEnd = setTimeout(() => tours.forEach(check => check()), 120);
+  }
+
   // A tour advances on visible reading time, never by sending clicks or
   // moving focus. Independent lists can start in the middle after a jump.
   window.nwTour = function (container, frames, {skipPast = false, afterScroll = false} = {}) {
@@ -11,6 +20,7 @@
         container.contains(document.activeElement)) return () => {};
     const header = document.querySelector('.site-header');
     const remaining = new Set(frames);
+    const singleStage = frames.every(frame => frame.target === container);
     const listeners = new AbortController();
     const {signal} = listeners;
     let current, timer, deadline, hidden = false;
@@ -48,6 +58,9 @@
         remaining.delete(next);
         next.run();
         if (!remaining.size) stop();
+        // Consecutive steps on a single stage do not change its layout.
+        // Schedule the next step now; no extra paint or visibility event is needed.
+        else if (singleStage) sync();
         else requestAnimationFrame(sync);
       }, next.delay);
     }
@@ -56,6 +69,11 @@
       observer.disconnect();
       menu.disconnect();
       clearTimeout(timer);
+      tours.delete(sync);
+      if (!tours.size) {
+        clearTimeout(scrollEnd);
+        window.removeEventListener('scroll', afterMovement);
+      }
     }
     for (const type of ['click', 'focusin', 'keydown', 'pointerdown']) {
       container.addEventListener(type, event => {
@@ -68,6 +86,10 @@
     window.addEventListener('pagehide', () => { hidden = true; sync(); }, {signal});
     window.addEventListener('pageshow', () => { hidden = false; sync(); }, {signal});
     window.addEventListener('resize', sync, {signal});
+    if (!tours.size) window.addEventListener('scroll', afterMovement, {passive:true});
+    tours.add(sync);
+    // Resume also needs a check when the stage stays in place.
+    afterMovement();
     if (waitingForScroll) window.addEventListener('scroll', () => {
       waitingForScroll = false;
       sync();
