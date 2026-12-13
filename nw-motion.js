@@ -4,6 +4,79 @@
 (function () {
   'use strict';
 
+  // A tour advances on visible reading time, never by sending clicks or
+  // moving focus. Independent lists can start in the middle after a jump.
+  window.nwTour = function (container, frames, {skipPast = false, afterScroll = false} = {}) {
+    if (!container || !frames.length || !window.IntersectionObserver ||
+        container.contains(document.activeElement)) return () => {};
+    const header = document.querySelector('.site-header');
+    const remaining = new Set(frames);
+    const listeners = new AbortController();
+    const {signal} = listeners;
+    let current, timer, deadline, hidden = false;
+    let waitingForScroll = afterScroll && scrollY <= 0;
+    const observer = new IntersectionObserver(sync, {
+      rootMargin: '-' + (header?.offsetHeight || 0) + 'px 0px 0px',
+      threshold: Array.from({length: 21}, (_, i) => i / 20)
+    });
+    const menu = new MutationObserver(sync);
+    function visibleFrame() {
+      if (hidden || document.hidden || document.body.classList.contains('menu-open') ||
+          (waitingForScroll && scrollY <= 0)) return;
+      const top = header?.getBoundingClientRect().bottom || 0;
+      for (const frame of remaining) {
+        const rect = frame.target.getBoundingClientRect();
+        const visible = Math.min(innerHeight, rect.bottom) - Math.max(top, rect.top);
+        if (rect.height && visible >= Math.min(rect.height, innerHeight - top) * (frame.ratio ?? .45)) return frame;
+        if (!skipPast) break;
+      }
+    }
+    function sync() {
+      if (signal.aborted) return;
+      const next = visibleFrame();
+      if (current === next) return;
+      if (current) {
+        clearTimeout(timer);
+        current.delay = Math.max(0, deadline - performance.now());
+      }
+      current = next;
+      if (!next) return;
+      deadline = performance.now() + next.delay;
+      timer = setTimeout(() => {
+        if (visibleFrame() !== next) return sync();
+        current = null;
+        remaining.delete(next);
+        next.run();
+        if (!remaining.size) stop();
+        else requestAnimationFrame(sync);
+      }, next.delay);
+    }
+    function stop() {
+      listeners.abort();
+      observer.disconnect();
+      menu.disconnect();
+      clearTimeout(timer);
+    }
+    for (const type of ['click', 'focusin', 'keydown', 'pointerdown']) {
+      container.addEventListener(type, event => {
+        // A swipe beginning on a control is still ordinary scrolling.
+        if (type === 'pointerdown' && event.pointerType !== 'mouse') return;
+        if (event.target.closest('button, summary, a')) stop();
+      }, {signal, capture: true});
+    }
+    document.addEventListener('visibilitychange', sync, {signal});
+    window.addEventListener('pagehide', () => { hidden = true; sync(); }, {signal});
+    window.addEventListener('pageshow', () => { hidden = false; sync(); }, {signal});
+    window.addEventListener('resize', sync, {signal});
+    if (waitingForScroll) window.addEventListener('scroll', () => {
+      waitingForScroll = false;
+      sync();
+    }, {once:true, passive:true, signal});
+    menu.observe(document.body, {attributes:true, attributeFilter:['class']});
+    frames.forEach(({target}) => observer.observe(target));
+    return stop;
+  };
+
   function init() {
     const body = document.body;
     if (!body || body.dataset.nwMotionReady === 'true') return;
@@ -13,6 +86,35 @@
     const all = (selector) => Array.from(document.querySelectorAll(selector));
     const clamp = (number, minimum, maximum) => Math.min(maximum, Math.max(minimum, number));
     const header = query('.site-header');
+
+    // Keep previous explanations readable when opening the next one. Closing
+    // an item above the viewport during auto-play would move the text under
+    // the reader. The offers revert to one-at-a-time on a manual selection.
+    for (const list of all('#business #services, .sp-faq-list')) {
+      const rows = Array.from(list.querySelectorAll('details'));
+      if (rows.some(row => row.open)) continue;
+      const offers = list.id === 'services';
+      if (offers) {
+        list.addEventListener('click', event => {
+          const picked = event.target.closest('summary')?.parentElement;
+          if (!picked || picked.open) return;
+          for (const row of rows) if (row !== picked) row.open = false;
+        });
+      }
+      window.nwTour(list, rows.map((row, index) => ({
+        target: row.querySelector('summary'), ratio: .85,
+        delay: index ? 1650 : 780,
+        run() {
+          if (offers) row.removeAttribute('name');
+          row.open = true;
+          const content = row.lastElementChild;
+          content.animate?.([
+            {height:'0px', paddingBottom:'0px', overflow:'hidden'},
+            {height:content.offsetHeight + 'px', paddingBottom:getComputedStyle(content).paddingBottom, overflow:'hidden'}
+          ], {duration:410, easing:'cubic-bezier(.22,.74,.24,1)'});
+        }
+      })), {skipPast:true});
+    }
 
     // Let history and fragment restoration finish with native, instant
     // positioning. Smooth only subsequent in-page navigation.

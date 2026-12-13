@@ -15,6 +15,16 @@
 }
 .netCanvas .rail { stroke-width:1.5px; stroke:#454e59 }
 .netCanvas .trunk { stroke-width:2.5px; stroke:#ed895c }
+.netCanvas .signal {
+  stroke:#ffd4ac; stroke-width:4px; stroke-linecap:round;
+  stroke-dasharray:180 1200; stroke-dashoffset:181;
+}
+.netCanvas.transmitting .trunk {
+  stroke-dashoffset:0 !important;
+  transition:stroke-dashoffset .65s ease-out;
+}
+.netCanvas.transmitting > div { opacity:1; scale:1; transition:scale .4s,opacity .4s }
+.netCanvas.transmitting .outcome span,.netCanvas.transmitting .source svg { color:#ffa477 }
 .netCanvas .network { pointer-events:none }
 .netCanvas > div {
   --focus:1;
@@ -63,6 +73,8 @@
 .decision button { min-height:44px; font-size:clamp(14px,1.03vw,16px); font-weight:600; text-align:center; color:#515b67; border-radius:4px }
 .decision button:hover { color:var(--copper); background:white }
 .decision button[aria-pressed=true] { background:var(--ink); color:white }
+.decision button:nth-child(2)[aria-pressed=true] { background:var(--copper) }
+.decision button:last-child[aria-pressed=true] { background:#147154 }
 .decision button:focus-visible { z-index:1; outline-offset:1px }
 .decision-summary { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%) }
 #about .principles { gap:clamp(24px,4vw,74px); margin-block:clamp(30px,3vw,54px) }

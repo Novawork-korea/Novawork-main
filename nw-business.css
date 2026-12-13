@@ -576,7 +576,11 @@ html.smooth-links{scroll-behavior:smooth}
 .pf-tools button[aria-pressed=true] svg{color:#ff9869}
 .pf-tools .updated:before{content:"";position:absolute;right:0;top:18%;background:#ff9869;border-radius:50%;width:6px;height:6px}
 [data-screen]{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);padding:var(--inset) 0;line-height:1.55}
-[data-screen].switching{animation:nw-view .28s cubic-bezier(.18,.72,.22,1) backwards}
+[data-screen].switching{animation:nw-view .4s cubic-bezier(.18,.72,.22,1) backwards}
+[data-screen].switching .pf-row,[data-screen].switching .agenda>div{animation:nw-row-in .4s cubic-bezier(.18,.78,.23,1) backwards}
+[data-screen].switching .pf-row:nth-of-type(2),[data-screen].switching .agenda>div:nth-child(2){animation-delay:.08s}
+[data-screen].switching .pf-row:nth-of-type(3),[data-screen].switching .agenda>div:nth-child(n+3){animation-delay:.16s}
+@keyframes nw-row-in{from{opacity:.25;transform:translateY(15px)}}
 @keyframes nw-view{from{opacity:.28;transform:translate3d(0,13px,0)}}
 .pf-main,.pf-side{padding-inline:var(--inset)}
 .pf-side{border-left:var(--border)}
@@ -588,7 +592,11 @@ html.smooth-links{scroll-behavior:smooth}
 .pf-row b,.agenda dd{font-weight:600}
 .pf-row em,.pf-row>strong{font-size:.86em;font-weight:600;font-style:normal;flex:none;color:var(--text)}
 .pf-row.highlight{background:#f5f6f8;padding:1.1em 1.3em;border-radius:6px}
-#my-work .highlight{display:block}
+#my-work .highlight{display:block;transition:background .32s,box-shadow .32s}
+[data-state=pending] #my-work .highlight{background:#fcf4ee;box-shadow:inset 3px 0 #d5673a}
+[data-state=returned] #my-work .highlight{background:#f9eee9;box-shadow:inset 3px 0 #a74823}
+[data-state=accepted] #my-work .highlight{background:#eef6f2;box-shadow:inset 3px 0 #147154}
+[data-state=accepted] .route-steps i:after{background:#147154}
 .pf-task{display:flex;align-items:center;gap:1em}
 .doc-mark{color:var(--copper);padding:.6em;background:white;border:var(--border);border-radius:6px}
 .pf-task strong{margin-left:auto;font-size:.9em}
@@ -645,12 +653,18 @@ html.smooth-links{scroll-behavior:smooth}
 .ledger th:first-child{text-align:left}
 .ledger thead th{font-size:14px;color:#b8c3d0}
 .ledger .exception{background:#352723;color:#ffaf83}
+.ledger.comparing .exception:not(.matched){background:transparent;color:inherit}
+.ledger.comparing .dispatch:not(.assigned){opacity:0}
 .dispatch{border-top:1px solid #3a424c;padding-top:1.4em}
 .dispatch svg{width:22px;fill:none;stroke:currentColor;stroke-width:1.6}
 .dispatch b{color:#ffaf83;margin-left:auto}
-.ledger.revealed .exception{animation:locate .6s .12s backwards}
-.ledger.revealed .dispatch{animation:route-in .5s .45s backwards}
-@keyframes locate{from{background:transparent;color:white}}
+.ledger td.checked{animation:check-qty .69s ease-out}
+.ledger tr:nth-child(2) td.checked{animation-delay:.08s}
+.ledger tr:nth-child(3) td.checked{animation-delay:.16s}
+.ledger .exception.matched{animation:locate .76s ease-out}
+.ledger .dispatch.assigned{animation:route-in .52s cubic-bezier(.18,.78,.23,1) backwards}
+@keyframes check-qty{30%{background:#43505f;color:white}}
+@keyframes locate{0%{background:transparent;color:white}40%{background:#874023;color:white}}
 @keyframes route-in{from{opacity:0;transform:translateX(-35px)}}
 #business .intro{align-items:flex-end}
 #business .intro .link{flex-shrink:0}
@@ -703,7 +717,7 @@ html.smooth-links{scroll-behavior:smooth}
  .progress-key{padding:.2em 0 1.4em}
  .pf-note{padding-top:1em}
  .pf-note span{max-width:100%}
- #platform .decision{flex-wrap:wrap;min-height:0;margin-top:12px}
+ #platform .decision{flex-wrap:wrap;min-height:74px;margin-top:12px;align-content:center}
  #platform .decision p{font-size:14px}
  .judge{width:100%}
  #platform .highlight .judge button{flex:1}

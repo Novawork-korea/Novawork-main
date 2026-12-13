@@ -19,6 +19,13 @@
   routes according to the network's current location. Services keeps seven native
   disclosures with nw-page-motion.js. nw-process.css styles the sample outputs;
   nw-about.css styles the role comparison. Keep motion independent of OS preferences.
+- Visible sections now run one local walkthrough on entry. nwTour in nw-motion.js
+  counts only visible time; navigation menus and hidden tabs suspend the sequence.
+  Manual input stops that section's tour. Never focus, scroll, submit or follow a
+  link automatically. Keep native disclosure controls and direct phase links.
+  Offers and questions open progressively without collapsing text already read.
+  The platform moves from review through revision to team and document views;
+  the About example independently compares role permissions. No synthetic clicks.
 - Contact accepts only the allowed topic and service keys; the situation field
   belongs to the visitor. Combine topic and optional input in service_other at
   submission. Keep existing preview intent handling, form field names, validation,

@@ -17,6 +17,8 @@
   color: var(--text);
 }
 #milestones details[open] summary::before { color: inherit; }
+#milestones details[open]:not(.showing) summary:not(:hover) { color: var(--ink); }
+#milestones summary { transition: color .25s ease; }
 #milestones summary::before { content: counter(step, decimal-leading-zero); }
 #milestones details > div { animation-duration: .24s; }
 #milestones p { max-width: 32em; }
@@ -38,7 +40,22 @@
   font-variant-numeric: tabular-nums;
   letter-spacing: -.025em;
 }
-.timeline .panel.appear { animation: sheet-in .28s ease-out both; }
+.timeline .panel.appear { animation: sheet-in .4s cubic-bezier(.2,.78,.26,1) both; }
+.timeline.linked .panel .record {
+  animation: sheet-in .44s .09s cubic-bezier(.2,.78,.26,1) both;
+}
+.timeline.linked .panel .record:nth-child(2) { animation-delay: .2s; }
+.timeline.linked .panel .record:nth-child(3) { animation-delay: .31s; }
+.timeline.linked .panel .cap { position: relative; }
+.timeline.linked .panel .cap::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 2px;
+  background: var(--accent);
+  transform-origin: left;
+  animation: rule-in .65s cubic-bezier(.2,.78,.26,1) both;
+}
 .timeline .cap {
   border-bottom: var(--border);
   padding-block: 1.35em;
@@ -163,8 +180,15 @@
 }
 
 @keyframes sheet-in {
-  from { opacity: .3; transform: translateY(8px); }
+  from { opacity: .15; transform: translateY(18px); }
   to { opacity: 1; transform: none; }
+}
+@keyframes rule-in { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+/* A short screen cannot fit the sticky example next to the list. */
+@media (max-height: 600px) {
+  #process .timeline { grid-template-columns: 1fr; }
+  .timeline #paper { display: none; }
+  .timeline .smallPaper { display: block; max-width: 550px; margin-top: 23px; }
 }
 @media (max-width: 960px) {
   #process .sublead { grid-template-columns: 1fr 1fr; column-gap: 32px; }
