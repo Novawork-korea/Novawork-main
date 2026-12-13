@@ -4,6 +4,15 @@
 (function () {
   'use strict';
 
+  // A fast jump can end between two intersection samples. Read geometry
+  // once after scrolling settles, with one shared passive listener.
+  const tours = new Set();
+  let scrollEnd;
+  function afterMovement() {
+    clearTimeout(scrollEnd);
+    scrollEnd = setTimeout(() => tours.forEach(check => check()), 120);
+  }
+
   // A tour advances on visible reading time, never by sending clicks or
   // moving focus. Independent lists can start in the middle after a jump.
   window.nwTour = function (container, frames, {skipPast = false, afterScroll = false} = {}) {
@@ -14,7 +23,7 @@
     const singleStage = frames.every(frame => frame.target === container);
     const listeners = new AbortController();
     const {signal} = listeners;
-    let current, timer, deadline, settled, hidden = false;
+    let current, timer, deadline, hidden = false;
     let waitingForScroll = afterScroll && scrollY <= 0;
     const observer = new IntersectionObserver(sync, {
       rootMargin: '-' + (header?.offsetHeight || 0) + 'px 0px 0px',
@@ -60,7 +69,11 @@
       observer.disconnect();
       menu.disconnect();
       clearTimeout(timer);
-      clearTimeout(settled);
+      tours.delete(sync);
+      if (!tours.size) {
+        clearTimeout(scrollEnd);
+        window.removeEventListener('scroll', afterMovement);
+      }
     }
     for (const type of ['click', 'focusin', 'keydown', 'pointerdown']) {
       container.addEventListener(type, event => {
@@ -73,18 +86,10 @@
     window.addEventListener('pagehide', () => { hidden = true; sync(); }, {signal});
     window.addEventListener('pageshow', () => { hidden = false; sync(); }, {signal});
     window.addEventListener('resize', sync, {signal});
-    // A fast jump can finish between intersection samples. Recheck after
-    // settling, without reading layout or altering scroll during the gesture.
-    if (singleStage) {
-      const onSettle = () => {
-        clearTimeout(settled);
-        settled = setTimeout(sync, 120);
-      };
-      window.addEventListener('scroll', onSettle, {passive:true, signal});
-      window.addEventListener('pageshow', onSettle, {signal});
-      // Manual resume can create a tour on an already visible, stationary stage.
-      onSettle();
-    }
+    if (!tours.size) window.addEventListener('scroll', afterMovement, {passive:true});
+    tours.add(sync);
+    // Resume also needs a check when the stage stays in place.
+    afterMovement();
     if (waitingForScroll) window.addEventListener('scroll', () => {
       waitingForScroll = false;
       sync();
