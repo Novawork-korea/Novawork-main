@@ -170,11 +170,12 @@
 .timeline dl dd { color: var(--text); }
 .timeline .migration .record { display: grid; grid-template-columns: 1fr auto 1fr; gap: .65em; }
 .migration .record::before {
-  content: "→";
+  content: "";
   grid-column: 2;
-  font-size: 1.4em;
-  line-height: 1;
-  color: var(--copper);
+  width: 1.5em;
+  height: 1px;
+  background: var(--accent);
+  align-self: center;
 }
 .migration dt { grid-row: 1; }
 .lessons dt { padding: .28em .65em; background: var(--paper); text-align: center; min-width: 4.5em; }
