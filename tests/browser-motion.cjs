@@ -27,6 +27,8 @@ async function settleScroll(page) {
    browser=await type.launch();
    for(const [width,height] of viewports){
     const checkTouch=engine==='chromium'&&width===390;
+    const desktopTour=engine==='chromium'&&width===1440&&height===900;
+    const mobileTour=engine==='webkit'&&width===390;
     const ctx=await browser.newContext({viewport:{width,height},reducedMotion:'reduce',hasTouch:checkTouch});
     await ctx.route('**/*',route=>route.request().url().startsWith(origin+'/')&&route.request().method()==='GET'?route.continue():route.abort());
     const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -139,6 +141,8 @@ async function settleScroll(page) {
       checks++;console.log('PASS',engine,'emulated native touch scrolling',width,height);
     }
 
+    // Keep the manual test independent of how long previous scrolls exposed the report.
+    await page.goto(origin+'/index.html?manual');
     const buttons=platform.locator('button[data-view]');
     assert.deepEqual(await buttons.evaluateAll(nodes=>nodes.map(el=>[el.dataset.view,el.textContent.trim()])),
       [['today','내 업무'],['team','팀 현황'],['files','자료 공유']]);
@@ -195,19 +199,73 @@ async function settleScroll(page) {
     assert.equal(contents.size,3,'platform views must show different content');
     checks++;console.log('PASS',engine,'three interactive platform views with visible motion',width,height);
 
+    const revealRows=async selector=>{
+      const rows=page.locator(selector+' details');
+      for(const i of [0,1]){
+        await center(rows.nth(i).locator('summary'));
+        await rows.nth(i).locator('p').waitFor({state:'visible',timeout:5000});
+      }
+      assert(await rows.first().locator('p').isVisible(),'earlier text stays readable');
+      checks++;console.log('PASS',engine,'successive disclosures on entry',selector);
+    };
+    if(desktopTour||mobileTour){
+      await page.goto(origin+'/index.html');
+      const report=platform.locator('#my-work .highlight');
+      const waitState=state=>page.waitForFunction(state=>
+        document.querySelector('#platform').dataset.state===state,state,{timeout:5000});
+      await center(report);
+      await waitState('pending');
+      if(desktopTour){
+        await page.evaluate(()=>scrollTo({top:document.documentElement.scrollHeight,behavior:'instant'}));
+        await settleScroll(page);
+        await page.waitForTimeout(2400); // Longer than a normal step: hidden reports must not advance.
+        assert.equal(await platform.getAttribute('data-state'),'pending');
+        await center(report);
+        const y=await page.evaluate(()=>scrollY);
+        await waitState('returned');
+        await waitState('pending');
+        assert.equal(await report.locator('[data-version]').innerText(),'버전 3');
+        await waitState('accepted');
+        await platform.locator('#our-work').waitFor({state:'visible',timeout:5000});
+        assert.equal(await platform.locator('[data-done]').innerText(),'2');
+        await platform.locator('#our-files').waitFor({state:'visible',timeout:5000});
+        assert.deepEqual(await platform.locator('[data-log] [data-record] dt').allTextContents(),
+          ['v3','v3','v3','v2','v2']);
+        assert.equal(await page.evaluate(()=>scrollY),y,'autoplay must not scroll the page');
+        assert(!await platform.evaluate(el=>el.contains(document.activeElement)),'autoplay must not take focus');
+        checks++;console.log('PASS',engine,'offscreen pause, automatic review, revision, team and files');
+        await revealRows('#business');
+      }else{
+        await platform.locator('button[data-view="team"]').click();
+        await page.waitForTimeout(2400);
+        assert.equal(await platform.getAttribute('data-state'),'pending','manual selection cancels autoplay');
+        assert(await platform.locator('#our-work').isVisible());
+        checks++;console.log('PASS',engine,'manual takeover during automatic review');
+      }
+    }
+
     await page.goto(origin+'/services.html');
     assert.equal(await page.locator('#milestones details').count(),7);
+    if(desktopTour||mobileTour){
+      await center(page.locator('#scope summary'));
+      await page.locator('#scope[open]').waitFor({state:'visible',timeout:6000});
+      const sample=desktopTour?'#paper .panel':'#scope .smallPaper .panel';
+      await page.locator(sample+' .matrix').waitFor({state:'visible',timeout:3000});
+      checks++;console.log('PASS',engine,'visible process step and sample advance together');
+      await page.goto(origin+'/services.html?manual');
+    }
     for(const id of ['screen-review','handover','scope']){
       const step=page.locator('#'+id);
       await step.locator('summary').click();
       await page.waitForFunction(id=>document.getElementById(id).open,id);
       assert.equal(await page.locator('#milestones details[open]').count(),1);
       const expected=await step.locator('.smallPaper .panel h3').textContent();
-      const activePaper=width>680?'#paper .panel':'#'+id+' .smallPaper .panel';
+      const activePaper=width>680&&height>600?'#paper .panel':'#'+id+' .smallPaper .panel';
       await page.waitForFunction(([selector,title])=>document.querySelector(selector+' h3')?.textContent===title,[activePaper,expected]);
       assert(await page.locator(activePaper).isVisible());
       assert.equal(await page.locator(activePaper+' .record').count(),3);
     }
+    if(mobileTour)await revealRows('.sp-faq-list');
     await page.goto(origin+'/about.html');
     assert.deepEqual(await page.locator('.sp-brand-logo path').evaluateAll(nodes=>nodes.map(p=>p.getAttribute('d'))),paths);
     assert.equal(await page.locator('[data-nw-logo-intro]').count(),0);
@@ -236,6 +294,19 @@ async function settleScroll(page) {
       return Math.abs(Number(scene.dataset.progress)-before.progress)<.001&&
         [...scene.querySelectorAll('.network .trunk')].every((path,i)=>getComputedStyle(path).strokeDashoffset===before.paint[i]);
     },start,{timeout:5000});
+    if(desktopTour||mobileTour){
+      await page.goto(origin+'/about.html?tour');
+      assert.equal(await scene.locator('[data-decision]').innerText(),'검토 중');
+      await center(scene.locator('.netCanvas'));
+      for(const decision of ['반려','승인']){
+        await page.waitForFunction(value=>
+          document.querySelector('#architecture [data-decision]').textContent===value,
+          decision,{timeout:6000});
+        assert.equal(await scene.locator('button[aria-pressed="true"]').innerText(),decision);
+      }
+      assert.deepEqual(await scene.locator('.outcome b').allTextContents(),['승인본 공유','결재 이력 확인']);
+      checks++;console.log('PASS',engine,'automatic decision and role outcomes');
+    }
     assert.deepEqual(errors,[]);
     checks++;console.log('PASS',engine,'process disclosures and reversible architecture drawing, reduced motion enabled',width,height);
     await ctx.close();

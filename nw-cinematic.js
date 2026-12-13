@@ -1,4 +1,4 @@
-/* The active drawing is based only on native scroll. Unenhanced links stay drawn. */
+/* Native scrolling draws the routes. A visible report sends a pulse along them. */
 (() => {
   'use strict';
   const diagram = document.querySelector('#architecture .netCanvas');
@@ -12,6 +12,19 @@
   const nodes = Array.from(diagram.querySelectorAll('.source,.report,.outcome'), (el, i) => ({
     el, start: nodeStarts[i]
   }));
+  const pulses = paths.map(({el}) => {
+    const pulse = el.cloneNode(false);
+    pulse.setAttribute('class','signal');
+    el.after(pulse);
+    return pulse;
+  });
+  function transmit() {
+    diagram.classList.add('transmitting');
+    pulses.forEach((pulse, i) => {
+      pulse.animate?.([{strokeDashoffset:'180'}, {strokeDashoffset:'-1000'}],
+        {duration:530, delay:i % 4 < 2 ? 0 : 360, easing:'ease-in-out'});
+    });
+  }
 
   // A role comparison, independent of the live portal and the home demo.
   const selector = diagram.querySelector('.decision');
@@ -25,22 +38,36 @@
       [['수정 후 재제출', '반려 사유 확인'], ['재검토 대기', '수정본 제출 후 검토']],
       [['승인본 공유', '권한이 있는 부서만'], ['결재 이력 확인', '승인본 수정 불가']]
     ];
-    buttons.forEach((button, choice) => button.addEventListener('click', () => {
+    function decide(choice) {
+      const button = buttons[choice];
       if (button.getAttribute('aria-pressed') === 'true') return;
+      transmit();
       buttons.forEach(item => item.setAttribute('aria-pressed', String(item === button)));
       state.textContent = button.textContent;
+      button.animate?.([{transform:'scale(.9)'}, {transform:'scale(1)'}], {duration:300,easing:'ease-out'});
       outputs.forEach((item, index) => {
         const [action, detail] = entries[choice][index];
         item.querySelector('b').textContent = action;
         item.querySelector('small').textContent = detail;
-        item.animate?.([{opacity: .45, transform: 'translateY(8px)'}, {opacity: 1, transform: 'translateY(0)'}],
-          {duration: 300, easing: 'cubic-bezier(.2,.8,.25,1)'});
+        item.animate?.([{opacity: .35, transform: 'translateY(17px)'}, {opacity: 1, transform: 'none'}],
+          {duration: 450, delay: 160 + 80*index, fill:'backwards', easing: 'cubic-bezier(.2,.8,.25,1)'});
       });
       summary.textContent = button.textContent + '. ' + outputs.map((item, index) =>
         [item.querySelector('span').textContent, ...entries[choice][index]].join(', ')).join('. ');
-    }));
+    }
+    buttons.forEach((button, choice) => button.addEventListener('click', () => decide(choice)));
     selector.hidden = false;
     summary.hidden = false;
+    const frame = (delay, run) => ({target:diagram, ratio:.66, delay, run});
+    window.nwTour?.(diagram, [
+      frame(280, transmit),
+      frame(1640, () => decide(1)),
+      frame(1820, () => {
+        diagram.querySelector('.edition span').textContent = 'v3';
+        decide(0);
+      }),
+      frame(1390, () => decide(2))
+    ]);
   }
   let raf = 0;
   function draw() {
@@ -48,6 +75,7 @@
     // Measure once, even after jumping past the whole diagram. Only update
     // segments in their active phase; completed links stay put in both layouts.
     const r = diagram.getBoundingClientRect();
+    if (r.top >= innerHeight || r.bottom <= 0) diagram.classList.remove('transmitting');
     const progress = clamp((innerHeight * .93 - r.top) / (r.height * .78 + innerHeight * .22));
     const value = progress.toFixed(4);
     if (value === section.dataset.progress) return;
