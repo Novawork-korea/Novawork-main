@@ -14,7 +14,8 @@ const server = http.createServer((req,res)=>{
 });
 const viewports=[[360,640],[390,844],[820,900],[1440,900],[1440,480],[820,360]];
 const pages=['index','services','about','contact'];
-const topics=['system','platform','program','automation','website','training'];
+const topicGroups=[['system','platform'],['program','automation'],['website','training']];
+const topics=topicGroups.flat();
 const retired=['naver-rank','customer-portal','order-demo','inflow-demo'];
 let checks=0, origin, browser;
 const reports=[];
@@ -111,13 +112,23 @@ async function isolatedContext(options={}) {
           }
           if(name==='index') {
             const rows=page.locator('#business details');
-            assert.equal(await rows.count(),6);
-            for(let i=0;i<6;i++) {
+            assert.equal(await rows.count(),topicGroups.length);
+            for(let i=0;i<topicGroups.length;i++) {
               const row=rows.nth(i);
-              await row.locator('summary').click();
+              const summary=row.locator('summary');
+              // Stop the guided tour with real focus. A previously revealed
+              // group must be closable before we test manual selection.
+              await summary.focus();
+              if(await row.evaluate(el=>el.open)) {
+                await summary.press('Enter');
+                assert.equal(await row.evaluate(el=>el.open),false);
+              }
+              await summary.click();
               assert(await row.evaluate(el=>el.open));
               assert.equal(await page.locator('#business details[open]').count(),1);
-              assert(await row.locator('a[href*="contact.html"]').first().isVisible());
+              const links=row.locator('a[href^="contact.html?topic="]:visible');
+              const keys=await links.evaluateAll(nodes=>nodes.map(el=>new URL(el.href).searchParams.get('topic')));
+              assert.deepEqual(keys.sort(),[...topicGroups[i]].sort(),'two distinct consultation topics in group '+i);
             }
           }
           if(name==='about')assert.equal(await page.locator('.sp-brand-logo path').count(),17);
@@ -207,7 +218,11 @@ async function isolatedContext(options={}) {
       assert.deepEqual(await staticPage.locator('main [data-reveal]').evaluateAll(nodes=>nodes.filter(el=>
         Number(getComputedStyle(el).opacity)===0||getComputedStyle(el).visibility==='hidden'
       ).map(el=>el.className)),[],'without scripts, scroll reveals must not hide content');
-      assert.equal(await staticPage.locator('#business details summary:visible').count(),6);
+      assert.equal(await staticPage.locator('#business details summary:visible').count(),topicGroups.length);
+      for(const row of await staticPage.locator('#business details').all()){
+        if(!await row.evaluate(el=>el.open))await row.locator('summary').click();
+        assert.equal(await row.locator('a[href^="contact.html?topic="]:visible').count(),2);
+      }
       assert(await staticPage.locator('main a[href="contact.html"]').first().isVisible());
       await staticPage.goto(origin+'/about.html');
       assert(await staticPage.locator('#architecture .network').first().isVisible());
