@@ -82,6 +82,8 @@
       };
       window.addEventListener('scroll', onSettle, {passive:true, signal});
       window.addEventListener('pageshow', onSettle, {signal});
+      // Manual resume can create a tour on an already visible, stationary stage.
+      onSettle();
     }
     if (waitingForScroll) window.addEventListener('scroll', () => {
       waitingForScroll = false;
